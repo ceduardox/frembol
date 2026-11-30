@@ -9,6 +9,14 @@ export const deleteUserSchema = z.object({
   userId: z.string().min(1, 'User ID is required'),
 })
 
+export const updateUserSchema = z.object({
+  userId: z.string().min(1, 'User ID is required'),
+  name: z.string().trim().min(1, 'Name is required').max(120),
+  email: z.string().trim().email('Invalid email address'),
+  phone: z.union([z.literal(''), z.string().trim().max(40)]).optional(),
+  password: z.union([z.literal(''), z.string().min(8).max(200)]).optional(),
+})
+
 export const deleteOrganizationSchema = z.object({
   organizationId: z.string().min(1, 'Organization ID is required'),
 })
@@ -26,5 +34,6 @@ export const adminSearchSchema = z.object({
 
 export type ToggleSuperAdminInput = z.infer<typeof toggleSuperAdminSchema>
 export type DeleteUserInput = z.infer<typeof deleteUserSchema>
+export type UpdateUserInput = z.infer<typeof updateUserSchema>
 export type DeleteOrganizationInput = z.infer<typeof deleteOrganizationSchema>
 export type AdminSearchInput = z.infer<typeof adminSearchSchema>

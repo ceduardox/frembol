@@ -4,7 +4,7 @@ import { useTableKeyboardNav } from '@/hooks/use-table-keyboard-nav'
 import { interactiveRow } from '@/lib/interactive-row'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 
-import { useCallback, useTransition } from 'react'
+import { useCallback, useState, useTransition } from 'react'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
@@ -32,8 +32,10 @@ import {
   ArrowUp,
   ArrowUpDown,
   BadgeCheck,
+  Building2,
   Loader2,
   MoreHorizontal,
+  Pencil,
   Search,
   ShieldCheck,
   ShieldOff,
@@ -42,11 +44,13 @@ import {
 import { useFormatDate } from '@/lib/use-format-date'
 import { toggleSuperAdmin } from '../Actions/toggleSuperAdmin'
 import { deleteUser } from '../Actions/deleteUser'
+import { EditUserDialog } from './edit-user-dialog'
 
 type UserRow = {
   id: string
   name: string
   email: string
+  phone: string | null
   isSuperAdmin: boolean
   emailVerified: boolean
   createdAt: string
@@ -86,12 +90,14 @@ export function AdminUsers({
   sortOrder: 'asc' | 'desc'
 }) {
   const t = useTranslations('admin')
+  const tCommon = useTranslations('common')
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const confirm = useConfirm()
   const { formatDate, formatDateTime } = useFormatDate()
   const [isPending, startTransition] = useTransition()
+  const [editingUser, setEditingUser] = useState<UserRow | null>(null)
   const tableNav = useTableKeyboardNav()
 
   const navigate = useCallback(
@@ -279,6 +285,10 @@ export function AdminUsers({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem className="py-2.5" onClick={() => setEditingUser(user)}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    {tCommon('buttons.edit')}
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     className="py-2.5"
                     onClick={() => handleToggleSuperAdmin(user)}
@@ -314,61 +324,70 @@ export function AdminUsers({
         className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-lg border md:flex"
         {...tableNav.containerProps}
       >
-        <Table containerClassName="min-h-0 flex-1">
+        <Table className="table-fixed" containerClassName="min-h-0 flex-1 overflow-x-hidden">
           <TableHeader sticky>
             <TableRow>
-              <TableHead>
+              <TableHead className="w-[13%]">
                 <button
                   type="button"
-                  className="flex items-center hover:text-foreground"
+                  className="flex items-center whitespace-normal text-left hover:text-foreground"
                   onClick={() => handleSort('name')}
                 >
                   {t('users.name')}
                   <SortIcon column="name" />
                 </button>
               </TableHead>
-              <TableHead>
+              <TableHead className="w-[25%]">
                 <button
                   type="button"
-                  className="flex items-center hover:text-foreground"
+                  className="flex items-center whitespace-normal text-left hover:text-foreground"
                   onClick={() => handleSort('email')}
                 >
                   {t('users.email')}
                   <SortIcon column="email" />
                 </button>
               </TableHead>
-              <TableHead>
+              <TableHead className="w-[15%]">
                 <button
                   type="button"
-                  className="flex items-center hover:text-foreground"
+                  className="flex items-center whitespace-normal text-left hover:text-foreground"
                   onClick={() => handleSort('isSuperAdmin')}
                 >
                   {t('users.role')}
                   <SortIcon column="isSuperAdmin" />
                 </button>
               </TableHead>
-              <TableHead className="text-center">{t('users.orgs')}</TableHead>
-              <TableHead>
+              <TableHead className="w-[7%] text-center">
+                <span
+                  className="inline-flex items-center justify-center"
+                  title={t('users.orgs')}
+                  aria-label={t('users.orgs')}
+                  role="img"
+                >
+                  <Building2 className="h-4 w-4" />
+                </span>
+              </TableHead>
+              <TableHead className="w-[12%]">
                 <button
                   type="button"
-                  className="flex items-center hover:text-foreground"
+                  className="flex items-center whitespace-normal text-left hover:text-foreground"
                   onClick={() => handleSort('createdAt')}
                 >
                   {t('users.created')}
                   <SortIcon column="createdAt" />
                 </button>
               </TableHead>
-              <TableHead>
+              <TableHead className="w-[22%]">
                 <button
                   type="button"
-                  className="flex items-center hover:text-foreground"
+                  className="flex items-center whitespace-normal text-left hover:text-foreground"
                   onClick={() => handleSort('lastSeen')}
                 >
                   {t('users.lastSeen')}
                   <SortIcon column="lastSeen" />
                 </button>
               </TableHead>
-              <TableHead className="w-10" />
+              <TableHead className="w-[6%] p-0" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -385,12 +404,18 @@ export function AdminUsers({
                   className="cursor-pointer"
                   {...interactiveRow(() => router.push(`/admin/users/${user.id}`))}
                 >
-                  <TableCell className="font-medium">{user.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <span className="block truncate" title={user.name}>
+                      {user.name}
+                    </span>
+                  </TableCell>
                   <TableCell>
-                    <span className="flex items-center gap-1.5">
-                      {user.email}
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate" title={user.email}>
+                        {user.email}
+                      </span>
                       {user.emailVerified && (
-                        <span title={t('users.emailVerified')}>
+                        <span className="shrink-0" title={t('users.emailVerified')}>
                           <BadgeCheck className="h-4 w-4 text-blue-500" />
                         </span>
                       )}
@@ -398,9 +423,9 @@ export function AdminUsers({
                   </TableCell>
                   <TableCell>
                     {user.isSuperAdmin ? (
-                      <Badge variant="default" className="gap-1">
-                        <ShieldCheck className="h-3 w-3" />
-                        {t('users.superAdmin')}
+                      <Badge variant="default" className="min-w-0 max-w-full gap-1">
+                        <ShieldCheck className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{t('users.superAdmin')}</span>
                       </Badge>
                     ) : (
                       <Badge variant="secondary">{t('users.user')}</Badge>
@@ -418,18 +443,21 @@ export function AdminUsers({
                         </span>
                       </span>
                     ) : (
-                      <span className="text-sm text-muted-foreground">
+                      <span
+                        className="block truncate text-sm text-muted-foreground"
+                        title={user.lastSeen ? formatDateTime(user.lastSeen) : undefined}
+                      >
                         {user.lastSeen ? formatDateTime(user.lastSeen) : '—'}
                       </span>
                     )}
                   </TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
+                  <TableCell className="p-0 text-center" onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8"
+                          className="h-6 w-6 xl:h-8 xl:w-8"
                           disabled={isPending}
                           aria-label={t('common.openMenu')}
                         >
@@ -437,6 +465,10 @@ export function AdminUsers({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setEditingUser(user)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          {tCommon('buttons.edit')}
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleToggleSuperAdmin(user)}>
                           {user.isSuperAdmin ? (
                             <>
@@ -473,6 +505,14 @@ export function AdminUsers({
         pageSize={data.pageSize}
         totalPages={data.totalPages}
         onNavigate={navigate}
+      />
+
+      <EditUserDialog
+        user={editingUser}
+        open={!!editingUser}
+        onOpenChange={(open) => {
+          if (!open) setEditingUser(null)
+        }}
       />
     </div>
   )

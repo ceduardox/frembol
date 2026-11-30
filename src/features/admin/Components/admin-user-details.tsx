@@ -1,19 +1,23 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   ArrowLeft,
   BadgeCheck,
   Building2,
   Car,
   ChevronRight,
+  Pencil,
   ShieldCheck,
   Users,
 } from 'lucide-react'
 import { useFormatDate } from '@/lib/use-format-date'
+import { EditUserDialog } from './edit-user-dialog'
 
 type Organization = {
   id: string
@@ -28,6 +32,7 @@ type UserDetails = {
   id: string
   name: string
   email: string
+  phone: string | null
   emailVerified: boolean
   isSuperAdmin: boolean
   image: string | null
@@ -44,8 +49,10 @@ function isOnline(lastSeen: string | null) {
 
 export function AdminUserDetails({ user }: { user: UserDetails }) {
   const t = useTranslations('admin')
+  const tCommon = useTranslations('common')
   const { formatDate, formatDateTime } = useFormatDate()
   const online = isOnline(user.lastSeen)
+  const [editOpen, setEditOpen] = useState(false)
 
   return (
     <div className="space-y-6">
@@ -59,7 +66,7 @@ export function AdminUserDetails({ user }: { user: UserDetails }) {
 
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
               {user.name}
               {user.emailVerified && (
@@ -74,20 +81,30 @@ export function AdminUserDetails({ user }: { user: UserDetails }) {
                 </span>
               )}
             </CardTitle>
-            {user.isSuperAdmin ? (
-              <Badge variant="default" className="gap-1">
-                <ShieldCheck className="h-3 w-3" />
-                {t('users.superAdmin')}
-              </Badge>
-            ) : (
-              <Badge variant="secondary">{t('users.user')}</Badge>
-            )}
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+                <Pencil className="mr-2 h-4 w-4" />
+                {tCommon('buttons.edit')}
+              </Button>
+              {user.isSuperAdmin ? (
+                <Badge variant="default" className="gap-1">
+                  <ShieldCheck className="h-3 w-3" />
+                  {t('users.superAdmin')}
+                </Badge>
+              ) : (
+                <Badge variant="secondary">{t('users.user')}</Badge>
+              )}
+            </div>
           </div>
         </CardHeader>
         <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
           <div>
             <p className="text-muted-foreground">{t('users.email')}</p>
             <p className="font-medium">{user.email}</p>
+          </div>
+          <div>
+            <p className="text-muted-foreground">{tCommon('form.phone')}</p>
+            <p className="font-medium">{user.phone || '—'}</p>
           </div>
           <div>
             <p className="text-muted-foreground">{t('users.created')}</p>
@@ -158,6 +175,8 @@ export function AdminUserDetails({ user }: { user: UserDetails }) {
           </div>
         )}
       </div>
+
+      <EditUserDialog user={user} open={editOpen} onOpenChange={setEditOpen} />
     </div>
   )
 }
