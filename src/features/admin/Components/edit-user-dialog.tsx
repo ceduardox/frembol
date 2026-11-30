@@ -16,13 +16,29 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { updateUser } from '../Actions/updateUser'
+import { getUserAccess } from '../Actions/getUserAccess'
 
 type EditableUser = {
   id: string
   name: string
   email: string
   phone?: string | null
+}
+
+type OrgRole = 'owner' | 'admin' | 'member'
+
+type OrganizationOption = {
+  id: string
+  name: string
 }
 
 export function EditUserDialog({
@@ -37,6 +53,7 @@ export function EditUserDialog({
   const tAdmin = useTranslations('admin')
   const tCommon = useTranslations('common')
   const tSettings = useTranslations('settings')
+  const tNav = useTranslations('navigation')
   const tWhatsapp = useTranslations('whatsapp')
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -48,6 +65,10 @@ export function EditUserDialog({
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
+  const [organizations, setOrganizations] = useState<OrganizationOption[]>([])
+  const [access, setAccess] = useState<Record<string, OrgRole>>({})
+  const [loadingAccess, setLoadingAccess] = useState(false)
+  const [accessLoaded, setAccessLoaded] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -58,7 +79,37 @@ export function EditUserDialog({
     setConfirmPassword('')
     setShowPassword(false)
     setShowConfirmPassword(false)
+    setOrganizations([])
+    setAccess({})
+    setAccessLoaded(false)
   }, [open, user?.id, user?.name, user?.email, user?.phone])
+
+  useEffect(() => {
+    if (!open || !user) return
+    let cancelled = false
+    setLoadingAccess(true)
+
+    getUserAccess(user.id)
+      .then((result) => {
+        if (cancelled) return
+        if (result.success && result.data) {
+          setOrganizations(result.data.organizations)
+          const next: Record<string, OrgRole> = {}
+          for (const membership of result.data.memberships) {
+            next[membership.organizationId] = membership.role as OrgRole
+          }
+          setAccess(next)
+          setAccessLoaded(true)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingAccess(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, user?.id])
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -74,6 +125,13 @@ export function EditUserDialog({
       return
     }
 
+    const accessEntries = accessLoaded
+      ? organizations.flatMap((org) => {
+          const role = access[org.id]
+          return role ? [{ organizationId: org.id, role }] : []
+        })
+      : undefined
+
     startTransition(async () => {
       const result = await updateUser({
         userId: user.id,
@@ -81,6 +139,7 @@ export function EditUserDialog({
         email,
         phone,
         password: password || undefined,
+        access: accessEntries,
       })
 
       if (!result.success) {
@@ -96,7 +155,7 @@ export function EditUserDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <form onSubmit={handleSubmit} className="space-y-4">
           <DialogHeader>
             <DialogTitle>
@@ -190,6 +249,69 @@ export function EditUserDialog({
             </div>
           </div>
 
+          <Separator />
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{tAdmin('userDetails.organizations')}</p>
+            {loadingAccess ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" />
+              </div>
+            ) : organizations.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {tAdmin('userDetails.noOrganizations')}
+              </p>
+            ) : (
+              <div className="max-h-56 space-y-2 overflow-y-auto rounded-md border p-2">
+                {organizations.map((org) => {
+                  const role = access[org.id]
+                  return (
+                    <div key={org.id} className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="border-input accent-primary h-4 w-4 shrink-0 rounded"
+                        checked={Boolean(role)}
+                        onChange={(event) => {
+                          setAccess((previous) => {
+                            const next = { ...previous }
+                            if (event.target.checked) {
+                              next[org.id] = 'member'
+                            } else {
+                              delete next[org.id]
+                            }
+                            return next
+                          })
+                        }}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-sm" title={org.name}>
+                        {org.name}
+                      </span>
+                      <Select
+                        value={role}
+                        disabled={!role}
+                        onValueChange={(value) =>
+                          setAccess((previous) => ({
+                            ...previous,
+                            [org.id]: value as OrgRole,
+                          }))
+                        }
+                      >
+                        <SelectTrigger size="sm" className="w-[120px]">
+                          <SelectValue placeholder="—" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="member">{tNav('sidebar.roles.member')}</SelectItem>
+                          <SelectItem value="admin">{tNav('sidebar.roles.admin')}</SelectItem>
+                          <SelectItem value="owner">{tNav('sidebar.roles.owner')}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
           <DialogFooter>
             <Button
               type="button"
@@ -199,7 +321,7 @@ export function EditUserDialog({
             >
               {tCommon('buttons.cancel')}
             </Button>
-            <Button type="submit" disabled={isPending || !user}>
+            <Button type="submit" disabled={isPending || !user || loadingAccess}>
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {tCommon('buttons.saveChanges')}
             </Button>

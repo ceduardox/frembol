@@ -9,12 +9,22 @@ export const deleteUserSchema = z.object({
   userId: z.string().min(1, 'User ID is required'),
 })
 
+export const userAccessRoleSchema = z.enum(['owner', 'admin', 'member'])
+
 export const updateUserSchema = z.object({
   userId: z.string().min(1, 'User ID is required'),
   name: z.string().trim().min(1, 'Name is required').max(120),
   email: z.string().trim().email('Invalid email address'),
   phone: z.union([z.literal(''), z.string().trim().max(40)]).optional(),
   password: z.union([z.literal(''), z.string().min(8).max(200)]).optional(),
+  access: z
+    .array(
+      z.object({
+        organizationId: z.string().min(1),
+        role: userAccessRoleSchema,
+      })
+    )
+    .optional(),
 })
 
 export const deleteOrganizationSchema = z.object({
