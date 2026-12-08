@@ -442,7 +442,7 @@ export function ModernDetails(props: ModernDetailsProps) {
                       document.querySelector<HTMLButtonElement>(selector)?.click()
                     }}
                   />
-                  {(hasMechanics || (!brakesMode && !pureWash)) && (
+                  {(hasMechanics || brakesMode || !pureWash) && (
                     <MobileActionTile
                       icon={<PackagePlus className="size-5" />}
                       title={t('mobileWork.parts')}
@@ -533,7 +533,7 @@ export function ModernDetails(props: ModernDetailsProps) {
                     />
                   </div>
                   {brakesMode && concernsCard}
-                  {(hasMechanics || (!brakesMode && !pureWash)) && (
+                  {(hasMechanics || brakesMode || !pureWash) && (
                     <div id="job-parts" className="min-w-0">
                       <PartsEditor
                         partItems={formState.partItems}
