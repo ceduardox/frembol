@@ -129,7 +129,10 @@
     "descriptionPlaceholder": "Descrizione del ricambio...",
     "cancel": "Annulla",
     "saveChanges": "Salva modifiche",
-    "addPart": "Aggiungi ricambio"
+    "addPart": "Aggiungi ricambio",
+    "sectionDetails": "Part details",
+    "sectionStock": "Stock & pricing",
+    "sectionSupplier": "Supplier"
   },
   "openMenu": "Apri menu",
   "history": {

@@ -78,6 +78,7 @@ export async function getSalaryData() {
         id: profile.id,
         name: profile.name,
         monthlyAmount: profile.monthlyAmount,
+        dailyRate: profile.dailyRate,
         startDate: profile.startDate,
         cycleType: profile.cycleType,
         cycleDay: profile.cycleDay,
@@ -177,11 +178,73 @@ export async function toggleSalaryProfile(input: unknown) {
   })
 }
 
+export async function getAttendanceForDate(date: string) {
+  const day = isoDate.parse(date)
+  return withAuth(async (ctx) => {
+    assertAdmin(ctx)
+    const profiles = await db.salaryProfile.findMany({
+      where: { organizationId: ctx.organizationId, isActive: true },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true },
+    })
+    const present = await db.salaryAttendance.findMany({
+      where: { organizationId: ctx.organizationId, date: day },
+      select: { profileId: true },
+    })
+    return {
+      profiles,
+      presentProfileIds: present.map((row) => row.profileId),
+    }
+  })
+}
+
+export async function saveAttendance(input: unknown) {
+  const data = z
+    .object({
+      date: isoDate,
+      profileIds: z.array(z.string().min(1)).max(500),
+    })
+    .parse(input)
+
+  return withAuth(async (ctx) => {
+    assertAdmin(ctx)
+    const allowed = await db.salaryProfile.findMany({
+      where: {
+        id: { in: data.profileIds },
+        organizationId: ctx.organizationId,
+        isActive: true,
+      },
+      select: { id: true },
+    })
+    const ids = allowed.map((profile) => profile.id)
+
+    await db.$transaction(async (tx) => {
+      await tx.salaryAttendance.deleteMany({
+        where: { organizationId: ctx.organizationId, date: data.date },
+      })
+      if (ids.length > 0) {
+        await tx.salaryAttendance.createMany({
+          data: ids.map((profileId) => ({
+            profileId,
+            organizationId: ctx.organizationId,
+            date: data.date,
+          })),
+        })
+      }
+    })
+
+    revalidateSalaries()
+    revalidatePath('/salaries/profit')
+    return { date: data.date, present: ids.length }
+  })
+}
+
 export async function updateSalaryProfile(input: unknown) {
   const data = z
     .object({
       id: z.string().min(1),
       monthlyAmount: z.number().min(0).max(1_000_000_000),
+      dailyRate: z.number().min(0).max(1_000_000_000).nullable().optional(),
       startDate: isoDate,
       cycleType: z.enum(['monthly', 'days30']),
       cycleDay: z.number().int().min(1).max(28),
@@ -200,6 +263,10 @@ export async function updateSalaryProfile(input: unknown) {
       where: { id: profile.id },
       data: {
         monthlyAmount: Math.round(data.monthlyAmount * 100) / 100,
+        dailyRate:
+          data.dailyRate && data.dailyRate > 0
+            ? Math.round(data.dailyRate * 100) / 100
+            : null,
         startDate: data.startDate,
         cycleType: data.cycleType,
         cycleDay: data.cycleDay,

@@ -123,6 +123,7 @@ import {
   exportTechnicianTimeCsv,
 } from '@/features/reports/Components/csv-export'
 import { ReportPDF } from '@/features/reports/Components/ReportPDF'
+import { ReportsProfitTab } from '@/features/reports/Components/ReportsProfitTab'
 import { pdf } from '@react-pdf/renderer'
 
 type ReportTab =
@@ -135,6 +136,7 @@ type ReportTab =
   | 'job-analytics'
   | 'retention'
   | 'vehicles'
+  | 'profit'
 type FinancialSubTab = 'revenue' | 'past-due-invoices' | 'tax'
 type TechnicianSubTab = 'overview' | 'clocked-time'
 type PastDueSortKey = 'customerName' | 'amountDue' | 'daysPastDue'
@@ -158,6 +160,7 @@ const VALID_TABS: ReportTab[] = [
   'job-analytics',
   'retention',
   'vehicles',
+  'profit',
 ]
 const VALID_SUB_TABS: FinancialSubTab[] = ['revenue', 'past-due-invoices', 'tax']
 const VALID_TECH_SUB_TABS: TechnicianSubTab[] = ['overview', 'clocked-time']
@@ -614,6 +617,8 @@ export default function ReportsClient({
         partsCost: t('pdf.partsCost'),
         partsNetProfit: t('pdf.partsNetProfit'),
         laborRevenue: t('pdf.laborRevenue'),
+        otherExpenses: t('revenue.otherExpenses'),
+        grossProfit: t('revenue.grossProfit'),
         netProfit: t('pdf.netProfit'),
         month: t('pdf.month'),
         count: t('pdf.count'),
@@ -771,6 +776,7 @@ export default function ReportsClient({
 
   const showDateRange =
     activeTab !== 'inventory' &&
+    activeTab !== 'profit' &&
     !(activeTab === 'financial' && financialSubTab === 'past-due-invoices')
 
   // Past due invoice sorting and filtering
@@ -872,6 +878,10 @@ export default function ReportsClient({
           <TabsTrigger value="financial" className="gap-1.5">
             <Landmark className="h-4 w-4" />
             {t('tabs.financial')}
+          </TabsTrigger>
+          <TabsTrigger value="profit" className="gap-1.5">
+            <TrendingUp className="h-4 w-4" />
+            {t('tabs.profit')}
           </TabsTrigger>
           <TabsTrigger value="services" className="gap-1.5">
             <BarChart3 className="h-4 w-4" />
@@ -1235,7 +1245,26 @@ export default function ReportsClient({
                         {fmtCurrency(revenueData.summary.totalLaborRevenue)}
                       </span>
                     </div>
-                    <div className="border-t pt-3 flex items-center justify-between">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-2 rounded-full bg-rose-500" />
+                        <span className="text-sm text-muted-foreground">
+                          {t('revenue.otherExpenses')}
+                        </span>
+                      </div>
+                      <span className="text-sm font-medium tabular-nums">
+                        {fmtCurrency(-revenueData.summary.totalExpenses)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between border-t pt-3">
+                      <span className="text-sm text-muted-foreground">
+                        {t('revenue.grossProfit')}
+                      </span>
+                      <span className="text-sm font-medium tabular-nums">
+                        {fmtCurrency(revenueData.summary.grossProfit)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
                       <span className="text-sm font-medium">{t('revenue.netProfit')}</span>
                       <span className="text-base font-semibold tabular-nums">
                         {fmtCurrency(revenueData.summary.netProfit)}
@@ -1714,6 +1743,10 @@ export default function ReportsClient({
             {!loading && !taxData && <EmptyState message={t('empty')} />}
           </TabsContent>
         </Tabs>
+      </TabsContent>
+
+      <TabsContent value="profit">
+        <ReportsProfitTab currencyCode={currencyCode} currencyFormat="symbol" />
       </TabsContent>
 
       {/* Services Tab */}
@@ -2805,3 +2838,4 @@ function EmptyState({ message }: { message: string }) {
     </Card>
   )
 }
+

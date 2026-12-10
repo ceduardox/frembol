@@ -16,6 +16,7 @@ export interface SalaryProfileView {
   id: string
   name: string
   monthlyAmount: number
+  dailyRate: number | null
   startDate: string
   cycleType: string
   cycleDay: number

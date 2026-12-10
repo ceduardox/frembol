@@ -57,6 +57,7 @@ model User {
   stockMovements         StockMovement[]
   tireWarehouses         TireWarehouse[]
   tireSets               TireSet[]
+  createdExpenses        Expense[]
   tireSetAttachments     TireSetAttachment[]
   tireMeasurements       TireMeasurement[]
   tireMovements          TireMovement[]

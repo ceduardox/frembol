@@ -129,7 +129,10 @@
     "descriptionPlaceholder": "Teilebeschreibung...",
     "cancel": "Abbrechen",
     "saveChanges": "Änderungen speichern",
-    "addPart": "Teil hinzufügen"
+    "addPart": "Teil hinzufügen",
+    "sectionDetails": "Part details",
+    "sectionStock": "Stock & pricing",
+    "sectionSupplier": "Supplier"
   },
   "openMenu": "Menü öffnen",
   "history": {

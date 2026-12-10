@@ -20,6 +20,7 @@ import { useFormatCurrency } from '@/components/currency-settings-context'
 import { useFormatDate } from '@/lib/use-format-date'
 import { paymentStatusColors, paymentStatusLabels } from './types'
 import type { Payment } from './types'
+import { getPaymentRecipients } from '@/features/payments/Actions/paymentRecipientActions'
 import { useModernWorkOrder } from '@/components/work-order-layout-context'
 
 interface PaymentsSectionProps {
@@ -35,10 +36,11 @@ interface PaymentsSectionProps {
     date: string
     method: string
     note?: string
+    receivedBy?: string
   }) => Promise<boolean>
   onUpdatePayment: (
     id: string,
-    data: { amount: number; date: string; method: string; note?: string }
+    data: { amount: number; date: string; method: string; note?: string; receivedBy?: string }
   ) => Promise<boolean>
   onDeletePayment: (id: string) => void
   onTogglePaid: () => void
@@ -84,10 +86,18 @@ export function PaymentsSection({
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split('T')[0])
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentNote, setPaymentNote] = useState('')
+  const [paymentReceivedBy, setPaymentReceivedBy] = useState('')
+  const [recipients, setRecipients] = useState<{ id: string; name: string }[]>([])
   const { formatDate } = useFormatDate()
   const formRef = useRef<HTMLDivElement>(null)
   const sectionRef = useRef<HTMLDivElement>(null)
   const paidInFull = displayTotal > 0 && balanceDue <= 0.005
+
+  useEffect(() => {
+    getPaymentRecipients().then((result) => {
+      setRecipients(result.success && result.data ? result.data : [])
+    })
+  }, [])
 
   useEffect(() => {
     if (openFormSignal === 0) return
@@ -99,6 +109,7 @@ export function PaymentsSection({
     setPaymentDate(new Date().toISOString().split('T')[0])
     setPaymentMethod('other')
     setPaymentNote('')
+    setPaymentReceivedBy('')
     setShowForm(true)
     // After the form has been drawn, so the view lands on it and not above it.
     requestAnimationFrame(() => {
@@ -113,6 +124,7 @@ export function PaymentsSection({
     setPaymentDate(new Date().toISOString().split('T')[0])
     setPaymentMethod('other')
     setPaymentNote('')
+    setPaymentReceivedBy('')
     setShowForm(true)
   }
 
@@ -122,6 +134,7 @@ export function PaymentsSection({
     setPaymentDate(new Date(payment.date).toISOString().slice(0, 10))
     setPaymentMethod(payment.method)
     setPaymentNote(payment.note ?? '')
+    setPaymentReceivedBy(payment.receivedBy ?? '')
     setShowForm(true)
   }
 
@@ -138,6 +151,7 @@ export function PaymentsSection({
       date: paymentDate || new Date().toISOString(),
       method: paymentMethod,
       note: paymentNote || undefined,
+      receivedBy: paymentReceivedBy || undefined,
     }
     const success = editing
       ? await onUpdatePayment(editing.id, payload)
@@ -148,6 +162,7 @@ export function PaymentsSection({
       setPaymentAmount('')
       setPaymentNote('')
       setPaymentMethod('other')
+      setPaymentReceivedBy('')
     }
   }
 
@@ -206,6 +221,27 @@ export function PaymentsSection({
             </SelectContent>
           </Select>
         </div>
+        {recipients.length > 0 && (
+          <div className="space-y-1">
+            <Label className="text-xs">{t('receivedBy')}</Label>
+            <Select
+              value={paymentReceivedBy || '__none__'}
+              onValueChange={(value) => setPaymentReceivedBy(value === '__none__' ? '' : value)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">{t('receivedByNone')}</SelectItem>
+                {recipients.map((recipient) => (
+                  <SelectItem key={recipient.id} value={recipient.name}>
+                    {recipient.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="space-y-1">
           <Label htmlFor="paymentNote" className="text-xs">
             {t('note')}
@@ -274,6 +310,7 @@ export function PaymentsSection({
                   {' · '}
                   {formatDate(new Date(payment.date))}
                   {payment.note ? ` · ${payment.note}` : ''}
+                  {payment.receivedBy ? ` · ${payment.receivedBy}` : ''}
                 </span>
                 <span className="flex shrink-0 items-center gap-1">
                   <span className="font-mono font-medium tabular-nums">
@@ -438,7 +475,7 @@ export function PaymentsSection({
                           {payment.method}
                         </Badge>
                       </td>
-                      <td className="py-1.5 text-muted-foreground">{payment.note || '-'}</td>
+                      <td className="py-1.5 text-muted-foreground">{payment.note || '-'}{payment.receivedBy ? ` · ${payment.receivedBy}` : ''}</td>
                       <td className="py-1.5">
                         <Button
                           type="button"
@@ -482,3 +519,4 @@ export function PaymentsSection({
     </TooltipProvider>
   )
 }
+

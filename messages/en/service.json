@@ -171,7 +171,11 @@
     "deleteRow": "Delete row",
     "outOfStock": "Out of stock",
     "onBackorder": "On backorder ({count})",
-    "nameMissingHint": "Rows without a part name are not saved."
+    "nameMissingHint": "Rows without a part name are not saved.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Labor & Services",
@@ -221,7 +225,9 @@
     "taxIncluded": "Tax (incl.)",
     "total": "Total",
     "inclusiveModeHint": "Line item prices are entered with tax included. Totals show the net + tax breakdown.",
-    "partsCost": "Parts cost (internal)"
+    "partsCost": "Parts cost (internal)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Notes",
@@ -302,7 +308,9 @@
     "updated": "Payment updated",
     "paidInFull": "Paid in full",
     "failedUpdate": "Failed to update payment",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Delete Attachment",

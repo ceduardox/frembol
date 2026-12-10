@@ -54,6 +54,7 @@ import {
   FileText,
   History,
   Globe,
+  HandCoins,
   Layers,
   MessageSquare,
   LayoutDashboard,
@@ -284,6 +285,12 @@ export function AppSidebar({
           },
         ]
       : []),
+    {
+      titleKey: 'sidebar.expenses' as const,
+      url: '/expenses',
+      icon: HandCoins,
+      subject: 'reports',
+    },
     {
       titleKey: 'sidebar.timesheets' as const,
       url: '/timesheets',

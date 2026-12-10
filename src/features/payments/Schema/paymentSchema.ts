@@ -6,6 +6,7 @@ export const createPaymentSchema = z.object({
   date: z.string().default(() => new Date().toISOString()),
   method: z.enum(['cash', 'card', 'transfer', 'qr', 'other']).default('other'),
   note: z.string().optional(),
+  receivedBy: z.string().trim().max(120).optional(),
 })
 
 export const updatePaymentSchema = z.object({
@@ -14,6 +15,7 @@ export const updatePaymentSchema = z.object({
   date: z.string().default(() => new Date().toISOString()),
   method: z.enum(['cash', 'card', 'transfer', 'qr', 'other']).default('other'),
   note: z.string().optional(),
+  receivedBy: z.string().trim().max(120).optional(),
 })
 
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>

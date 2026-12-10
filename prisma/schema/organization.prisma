@@ -91,8 +91,53 @@ model Organization {
   documentAssetSnapshots      DocumentAssetSnapshot[]
   salaryProfiles              SalaryProfile[]
   salaryEntries               SalaryEntry[]
+  salaryAttendance            SalaryAttendance[]
+  expenses                    Expense[]
+  paymentRecipients           PaymentRecipient[]
 
   @@map("organizations")
+}
+
+/// A person who can receive cash at the counter. Kept separate from users
+/// because an office cashier or a family member may not have an account.
+model PaymentRecipient {
+  id        String  @id @default(cuid())
+  name      String
+  isActive  Boolean @default(true)
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId, isActive])
+  @@map("payment_recipients")
+}
+
+/// Money the workshop spent that is not a part on a job: rent, food,
+/// utilities, transport, wages paid outside payroll. Deducted from revenue
+/// when the profit report answers what the period actually left.
+model Expense {
+  id            String   @id @default(cuid())
+  category      String   @default("other")
+  description   String?
+  amount        Float
+  date          DateTime @default(now())
+  paymentMethod String?
+  receiptUrl    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, date])
+  @@map("expenses")
 }
 
 model OrganizationMember {

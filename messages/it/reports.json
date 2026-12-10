@@ -14,7 +14,8 @@
     "retention": "Fidelizzazione",
     "vehicles": "Veicoli",
     "techniciansOverview": "Panoramica",
-    "clockedTime": "Tempo registrato"
+    "clockedTime": "Tempo registrato",
+    "profit": "Profitability"
   },
   "dateRange": {
     "to": "a",
@@ -55,7 +56,7 @@
     "outstandingDesc": "Fatturato ma non ancora incassato",
     "servicesDesc": "Totale ordini di lavoro completati",
     "partsCostDesc": "Costo di acquisto dei ricambi utilizzati",
-    "netProfitDesc": "Profitto netto ricambi più ricavi manodopera",
+    "netProfitDesc": "Gross profit minus other expenses",
     "monthlyRevenue": "Ricavi Mensili",
     "revenueByType": "Ricavi per Tipo",
     "monthlyBreakdown": "Riepilogo Mensile",
@@ -68,7 +69,13 @@
       "laborRevenue": "Manodopera",
       "netProfit": "Utile netto",
       "count": "Conteggio"
-    }
+    },
+    "laborCost": "Labor Cost",
+    "otherExpenses": "Other Expenses",
+    "grossProfit": "Gross Profit",
+    "laborCostDesc": "Wages paid for the work",
+    "otherExpensesDesc": "Rent, food, services and other expenses",
+    "grossProfitDesc": "Revenue minus parts and labor cost"
   },
   "pastDueInvoices": {
     "totalPastDue": "Fatture da incassare",

@@ -171,7 +171,11 @@
     "deleteRow": "Eliminar fila",
     "outOfStock": "Agotado",
     "onBackorder": "En pedido pendiente ({count})",
-    "nameMissingHint": "Las filas sin nombre de pieza no se guardan."
+    "nameMissingHint": "Las filas sin nombre de pieza no se guardan.",
+    "receipt": "Comprobante de compra",
+    "uploadReceipt": "Subir comprobante de compra",
+    "removeReceipt": "Quitar comprobante",
+    "receiptUploadFailed": "No se pudo subir el comprobante"
   },
   "labor": {
     "title": "Mano de Obra",
@@ -221,7 +225,9 @@
     "taxIncluded": "Impuesto (incl.)",
     "total": "Total",
     "inclusiveModeHint": "Los precios por línea se introducen con impuesto incluido. Los totales muestran el desglose neto + impuesto.",
-    "partsCost": "Costo de repuestos (interno)"
+    "partsCost": "Costo de repuestos (interno)",
+    "laborCost": "Costo mano de obra (interno)",
+    "profit": "Utilidad"
   },
   "notes": {
     "title": "Notas",
@@ -302,7 +308,9 @@
     "updated": "Pago actualizado",
     "paidInFull": "Pagado por completo",
     "failedUpdate": "Error al actualizar pago",
-    "adjustPrice": "Ajustar precio de servicios"
+    "adjustPrice": "Ajustar precio de servicios",
+    "receivedBy": "Recibido por",
+    "receivedByNone": "Sin especificar"
   },
   "attachments": {
     "deleteTitle": "Eliminar Archivo",

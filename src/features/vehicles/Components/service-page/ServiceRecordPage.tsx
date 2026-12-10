@@ -293,6 +293,7 @@ export async function ServiceRecordPage({
       // deducting the right stock. Without this, a saved edit sends unlinked
       // parts and inventory reconciliation restocks the "removed" part.
       inventoryPartId: p.inventoryPartId ?? undefined,
+      receiptUrl: p.receiptUrl ?? '',
     })),
     laborItems: shopFeeLinesLast(record.laborItems).map((l) => ({
       description: l.description,

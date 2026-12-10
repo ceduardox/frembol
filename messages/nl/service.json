@@ -171,7 +171,11 @@
     "deleteRow": "Rij verwijderen",
     "outOfStock": "Niet op voorraad",
     "onBackorder": "In nabestelling ({count})",
-    "nameMissingHint": "Rijen zonder onderdeelnaam worden niet opgeslagen."
+    "nameMissingHint": "Rijen zonder onderdeelnaam worden niet opgeslagen.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Arbeidskosten",
@@ -221,7 +225,9 @@
     "taxIncluded": "Belasting (incl.)",
     "total": "Totaal",
     "inclusiveModeHint": "Regelprijzen worden inclusief belasting ingevoerd. De totalen tonen de uitsplitsing netto + belasting.",
-    "partsCost": "Onderdelenkosten (intern)"
+    "partsCost": "Onderdelenkosten (intern)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Opmerkingen",
@@ -302,7 +308,9 @@
     "updated": "Betaling bijgewerkt",
     "paidInFull": "Volledig betaald",
     "failedUpdate": "Betaling kon niet worden bijgewerkt",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Bijlage verwijderen",

@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl'
 import {
   ArrowDownCircle,
   ArrowUpCircle,
+  CalendarCheck,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -32,6 +33,7 @@ import {
   deleteSalaryEntry,
 } from '@/features/salaries/Actions/salaryActions'
 import { SalaryEntryDialog, type SalaryEntryMode } from '@/features/salaries/Components/SalaryEntryDialog'
+import { SalaryAttendanceDialog } from '@/features/salaries/Components/SalaryAttendanceDialog'
 import { SalaryHistoryDialog } from '@/features/salaries/Components/SalaryHistoryDialog'
 import { SalaryProfileDialog } from '@/features/salaries/Components/SalaryProfileDialog'
 import {
@@ -67,6 +69,7 @@ export function SalariesClient({
   const [entryMode, setEntryMode] = useState<SalaryEntryMode | null>(null)
   const [expandedId, setExpandedId] = useState<string | null>(initial[0]?.id ?? null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [attendanceOpen, setAttendanceOpen] = useState(false)
 
   useEffect(() => {
     if (!initial.some((profile) => profile.id === selectedId)) {
@@ -181,13 +184,21 @@ export function SalariesClient({
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
-      <div className="flex items-center gap-3">
-        <div className="bg-primary/10 text-primary ring-primary/15 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1">
-          <Wallet className="h-5 w-5" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="bg-primary/10 text-primary ring-primary/15 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1">
+            <Wallet className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
+            <p className="text-muted-foreground text-sm">{t('subtitle')}</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
-          <p className="text-muted-foreground text-sm">{t('subtitle')}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setAttendanceOpen(true)}>
+            <CalendarCheck className="mr-1 h-4 w-4" />
+            {t('attendance')}
+          </Button>
         </div>
       </div>
 
@@ -573,6 +584,13 @@ export function SalariesClient({
           />
         </>
       )}
+      <SalaryAttendanceDialog
+        open={attendanceOpen}
+        onOpenChange={setAttendanceOpen}
+        profiles={initial}
+        currencyCode={currencyCode}
+        currencyFormat={currencyFormat}
+      />
     </div>
   )
 }

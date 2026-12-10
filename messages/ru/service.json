@@ -171,7 +171,11 @@
     "deleteRow": "Удалить строку",
     "outOfStock": "Нет в наличии",
     "onBackorder": "Под заказ ({count})",
-    "nameMissingHint": "Строки без названия детали не сохраняются."
+    "nameMissingHint": "Строки без названия детали не сохраняются.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Работа",
@@ -221,7 +225,9 @@
     "taxIncluded": "Налог (вкл.)",
     "total": "Итого",
     "inclusiveModeHint": "Цены позиций вводятся с НДС. Итоги показывают разбивку: без НДС + НДС.",
-    "partsCost": "Себестоимость запчастей (внутр.)"
+    "partsCost": "Себестоимость запчастей (внутр.)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Заметки",
@@ -302,7 +308,9 @@
     "updated": "Платёж обновлён",
     "paidInFull": "Оплачено полностью",
     "failedUpdate": "Не удалось обновить платёж",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Удалить вложение",

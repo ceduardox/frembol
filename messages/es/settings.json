@@ -1047,7 +1047,17 @@
     "publicTermsUrl": "URL publica de condiciones",
     "publicTermsUrlHint": "Comparta esta URL con Vipps o enlacela desde su sitio web.",
     "savePayment": "Guardar configuración de pago",
-    "saved": "Configuración de pago guardada"
+    "saved": "Configuración de pago guardada",
+    "recipientsTitle": "Cobradores",
+    "recipientsDescription": "Personas habilitadas para recibir pagos. Aparecerán al registrar un cobro.",
+    "recipientName": "Nombre",
+    "recipientPlaceholder": "Ej. Iris",
+    "addRecipient": "Agregar",
+    "recipientsEmpty": "Todavía no hay cobradores.",
+    "recipientAdded": "Cobrador agregado",
+    "recipientDeleted": "Cobrador eliminado",
+    "recipientsSaveFailed": "No se pudo guardar el cobrador.",
+    "deleteRecipient": "Eliminar cobrador"
   },
   "tax": {
     "title": "Impuesto",

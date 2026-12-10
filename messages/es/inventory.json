@@ -129,7 +129,10 @@
     "descriptionPlaceholder": "Descripción de la pieza...",
     "cancel": "Cancelar",
     "saveChanges": "Guardar cambios",
-    "addPart": "Añadir pieza"
+    "addPart": "Añadir pieza",
+    "sectionDetails": "Datos de la pieza",
+    "sectionStock": "Inventario y precios",
+    "sectionSupplier": "Proveedor"
   },
   "openMenu": "Abrir menú",
   "history": {

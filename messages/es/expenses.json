@@ -1,0 +1,33 @@
+{
+  "title": "Gastos",
+  "description": "Dinero gastado fuera de repuestos y sueldos: alquiler, comida, servicios y más.",
+  "add": "Agregar gasto",
+  "edit": "Editar gasto",
+  "category": "Categoría",
+  "descriptionLabel": "Descripción",
+  "descriptionPlaceholder": "¿En qué se gastó?",
+  "amount": "Monto",
+  "date": "Fecha",
+  "paymentMethod": "Forma de pago",
+  "paymentMethodPlaceholder": "Efectivo, transferencia...",
+  "from": "Desde",
+  "to": "Hasta",
+  "filter": "Filtrar",
+  "total": "Total",
+  "empty": "No hay gastos en este período.",
+  "deleteTitle": "Eliminar gasto",
+  "deleteConfirm": "¿Eliminar este gasto? No se puede deshacer.",
+  "saved": "Gasto guardado",
+  "deleted": "Gasto eliminado",
+  "failed": "No se pudo guardar el gasto",
+  "invalidAmount": "Ingresa un monto mayor a cero",
+  "categories": {
+    "rent": "Alquiler",
+    "food": "Comida",
+    "utilities": "Servicios",
+    "transport": "Transporte",
+    "supplies": "Insumos",
+    "salary": "Sueldos",
+    "other": "Otros"
+  }
+}

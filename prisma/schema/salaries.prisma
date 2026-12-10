@@ -9,6 +9,8 @@ model SalaryProfile {
 
   name          String
   monthlyAmount Float   @default(0)
+  /// Optional fixed daily wage. When null, the daily cost is monthlyAmount / 30.
+  dailyRate Float?
   /// YYYY-MM-DD. The first day this salary applies, and the anchor for a
   /// rolling 30-day cycle.
   startDate String
@@ -28,7 +30,8 @@ model SalaryProfile {
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  entries SalaryEntry[]
+  entries    SalaryEntry[]
+  attendance SalaryAttendance[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -75,4 +78,27 @@ model SalaryEntry {
   @@index([profileId, effectiveDate])
   @@index([organizationId, effectiveDate])
   @@map("salary_entries")
+}
+
+/// One day a salaried worker was present. The daily profit report subtracts
+/// these days from the workshop's income; salary payments and advances are a
+/// separate cash movement and do not change profit.
+model SalaryAttendance {
+  id String @id @default(cuid())
+
+  /// YYYY-MM-DD, in the workshop's calendar.
+  date String
+
+  profileId String
+  profile   SalaryProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([profileId, date])
+  @@index([organizationId, date])
+  @@map("salary_attendance")
 }

@@ -14,7 +14,8 @@
     "retention": "Retention",
     "vehicles": "Vehicles",
     "techniciansOverview": "Overview",
-    "clockedTime": "Clocked time"
+    "clockedTime": "Clocked time",
+    "profit": "Profitability"
   },
   "dateRange": {
     "to": "to",
@@ -55,7 +56,7 @@
     "outstandingDesc": "Invoiced but not yet paid",
     "servicesDesc": "Total completed work orders",
     "partsCostDesc": "Purchase cost of parts used in services",
-    "netProfitDesc": "Parts net profit plus labor revenue",
+    "netProfitDesc": "Gross profit minus other expenses",
     "monthlyRevenue": "Monthly Revenue",
     "revenueByType": "Revenue by Type",
     "monthlyBreakdown": "Monthly Breakdown",
@@ -68,7 +69,13 @@
       "laborRevenue": "Labor",
       "netProfit": "Net Profit",
       "count": "Count"
-    }
+    },
+    "laborCost": "Labor Cost",
+    "otherExpenses": "Other Expenses",
+    "grossProfit": "Gross Profit",
+    "laborCostDesc": "Wages paid for the work",
+    "otherExpensesDesc": "Rent, food, services and other expenses",
+    "grossProfitDesc": "Revenue minus parts and labor cost"
   },
   "pastDueInvoices": {
     "totalPastDue": "Invoices receivable",

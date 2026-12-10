@@ -171,7 +171,11 @@
     "deleteRow": "Slett rad",
     "outOfStock": "Utsolgt",
     "onBackorder": "På restordre ({count})",
-    "nameMissingHint": "Rader uten delenavn lagres ikke."
+    "nameMissingHint": "Rader uten delenavn lagres ikke.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Arbeid",
@@ -221,7 +225,9 @@
     "taxIncluded": "Avgift (inkl.)",
     "total": "Total",
     "inclusiveModeHint": "Linjepriser legges inn med avgift inkludert. Totalene viser fordelingen netto + avgift.",
-    "partsCost": "Delekostnad (intern)"
+    "partsCost": "Delekostnad (intern)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Notater",
@@ -302,7 +308,9 @@
     "updated": "Betaling oppdatert",
     "paidInFull": "Betalt i sin helhet",
     "failedUpdate": "Kunne ikke oppdatere betalingen",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Slett vedlegg",

@@ -353,6 +353,11 @@ export function ReportPDF({
                 value: fmt(revenueData.summary.totalLaborRevenue),
                 color: '#3b82f6',
               },
+              {
+                label: l.otherExpenses || 'Other Expenses',
+                value: fmt(revenueData.summary.totalExpenses),
+                color: '#f43f5e',
+              },
             ]}
             total={{
               label: l.netProfit || 'Net Profit',

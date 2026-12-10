@@ -27,6 +27,7 @@ import {
   Check,
 } from 'lucide-react'
 import { ReadOnlyBanner, SaveButton, ReadOnlyWrapper } from '../read-only-guard'
+import { PaymentRecipientsCard } from '@/features/payments/Components/PaymentRecipientsCard'
 
 /**
  * What prints on the invoice and what a customer agrees to. The vendors a
@@ -225,6 +226,7 @@ export function PaymentSettings({
           </SaveButton>
         </AppCard>
       </ReadOnlyWrapper>
+      <PaymentRecipientsCard />
     </div>
   )
 }

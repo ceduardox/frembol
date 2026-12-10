@@ -406,9 +406,9 @@ export function InventoryPartForm({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <div className="flex items-center justify-between gap-4 pr-6">
+      <DialogContent className="flex max-h-[92vh] flex-col overflow-hidden p-0 sm:max-w-4xl">
+        <DialogHeader className="shrink-0 border-b px-6 py-4 pr-12">
+          <div className="flex flex-wrap items-center gap-2">
             <DialogTitle>{part ? t('form.editPart') : t('form.addNewPart')}</DialogTitle>
             <DocsLink href="/docs/features/inventory" className="ml-auto" />
             {/* Only meaningful for a saved part — a new one has no history yet.
@@ -428,9 +428,10 @@ export function InventoryPartForm({
           </DialogDescription>
         </DialogHeader>
 
-        <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-4">
           {/* Supplier Link */}
-          <div className="space-y-2">
+          <div className="space-y-2 rounded-xl border border-border/60 bg-muted/20 p-4">
             <Label htmlFor="supplierUrl">{t('form.supplierLink')}</Label>
             <div className="flex gap-2">
               <div className="relative flex-1">
@@ -473,7 +474,9 @@ export function InventoryPartForm({
           </div>
 
           {/* Image + fields: stacked on mobile, side-by-side on sm+ */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
+          <section className="space-y-3 rounded-xl border border-border/60 p-4">
+            <h3 className="text-sm font-semibold">{t('form.sectionDetails')}</h3>
+            <div className="flex flex-col gap-4 sm:flex-row sm:gap-5">
             {/* Image area */}
             <div className={`flex-shrink-0 ${gallery.length > 0 ? 'sm:w-52' : 'sm:w-44'}`}>
               <Label className="mb-2 block">{t('form.image')}</Label>
@@ -615,7 +618,7 @@ export function InventoryPartForm({
 
             {/* Fields */}
             <div className="flex-1 space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="partNumber">{t('form.partNumber')}</Label>
                   <Input
@@ -634,8 +637,10 @@ export function InventoryPartForm({
                     defaultValue={part?.barcode ?? initialBarcode ?? ''}
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="name">{t('form.nameLabel')}</Label>
+                <div className="order-first space-y-2 sm:col-span-2">
+                  <Label htmlFor="name">
+                    {t('form.nameLabel')} <span className="text-destructive">*</span>
+                  </Label>
                   <Input
                     id="name"
                     name="name"
@@ -748,9 +753,11 @@ export function InventoryPartForm({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="quantity">{t('form.quantity')}</Label>
+              <div className="space-y-3 border-t border-border/50 pt-3">
+                <h4 className="text-sm font-semibold">{t('form.sectionStock')}</h4>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="quantity">{t('form.quantity')}</Label>
                   <Input
                     id="quantity"
                     name="quantity"
@@ -813,13 +820,17 @@ export function InventoryPartForm({
                     }}
                   />
                 </div>
+                </div>
               </div>
             </div>
-          </div>
+            </div>
+          </section>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="supplier">{t('form.supplier')}</Label>
+          <section className="space-y-3 rounded-xl border border-border/60 p-4">
+            <h3 className="text-sm font-semibold">{t('form.sectionSupplier')}</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="supplier">{t('form.supplier')}</Label>
               <Input
                 id="supplier"
                 name="supplier"
@@ -848,7 +859,9 @@ export function InventoryPartForm({
             </div>
           </div>
 
-          <div className="space-y-2">
+          </section>
+
+          <section className="space-y-2 rounded-xl border border-border/60 p-4">
             <Label htmlFor="description">{t('form.description')}</Label>
             <Textarea
               id="description"
@@ -857,13 +870,24 @@ export function InventoryPartForm({
               rows={3}
               defaultValue={part?.description ?? ''}
             />
+          </section>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4">
-            <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+          <div className="flex shrink-0 flex-col-reverse gap-2 border-t bg-background px-6 py-3 sm:flex-row sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => handleOpenChange(false)}
+              className="w-full sm:w-auto"
+            >
               {t('form.cancel')}
             </Button>
-            <Button data-save-shortcut type="submit" disabled={loading}>
+            <Button
+              data-save-shortcut
+              type="submit"
+              disabled={loading}
+              className="w-full sm:w-auto"
+            >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {part ? t('form.saveChanges') : t('form.addPart')}
             </Button>

@@ -7,6 +7,8 @@ export interface MonthlyRevenue {
   partsRevenue: number
   partsNetProfit: number
   laborRevenue: number
+  expenses: number
+  grossProfit: number
   netProfit: number
 }
 
@@ -25,6 +27,8 @@ export interface RevenueSummary {
   totalPartsRevenue: number
   totalPartsNetProfit: number
   totalLaborRevenue: number
+  totalExpenses: number
+  grossProfit: number
   netProfit: number
 }
 

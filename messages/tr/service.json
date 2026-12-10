@@ -171,7 +171,11 @@
     "deleteRow": "Satırı sil",
     "outOfStock": "Stokta yok",
     "onBackorder": "Ön siparişte ({count})",
-    "nameMissingHint": "Parça adı olmayan satırlar kaydedilmez."
+    "nameMissingHint": "Parça adı olmayan satırlar kaydedilmez.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "İşçilik",
@@ -221,7 +225,9 @@
     "taxIncluded": "Vergi (dahil)",
     "total": "Toplam",
     "inclusiveModeHint": "Satır fiyatları KDV dahil girilir. Toplamlar net + vergi dağılımını gösterir.",
-    "partsCost": "Parça maliyeti (dahili)"
+    "partsCost": "Parça maliyeti (dahili)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Notlar",
@@ -302,7 +308,9 @@
     "updated": "Ödeme güncellendi",
     "paidInFull": "Tamamen ödendi",
     "failedUpdate": "Ödeme güncellenemedi",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Eki Sil",

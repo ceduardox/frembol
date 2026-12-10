@@ -11,6 +11,15 @@ import { revalidatePath } from 'next/cache'
 import { getDocumentLockSettings } from '@/lib/document-lock.server'
 import { DocumentLockedError, invoiceLockState } from '@/lib/document-lock'
 
+async function resolveRecipient(organizationId: string, receivedBy?: string) {
+  if (!receivedBy) return null
+  const recipient = await db.paymentRecipient.findFirst({
+    where: { organizationId, name: receivedBy, isActive: true },
+    select: { name: true },
+  })
+  if (!recipient) throw new Error('That payment recipient is not enabled for this workshop.')
+  return recipient.name
+}
 export async function createPayment(input: unknown) {
   return withAuth(
     async ({ organizationId }) => {
@@ -22,6 +31,7 @@ export async function createPayment(input: unknown) {
         select: { id: true, vehicleId: true },
       })
       if (!serviceRecord) throw new Error('Service record not found')
+      const receivedBy = await resolveRecipient(organizationId, data.receivedBy)
 
       const payment = await db.payment.create({
         data: {
@@ -30,6 +40,7 @@ export async function createPayment(input: unknown) {
           date: toSafeWorkshopDate(data.date, await workshopTimeZone(organizationId)) ?? new Date(),
           method: data.method,
           note: data.note || null,
+          receivedBy,
         },
       })
       // Money against it makes the invoice the customer's document, even one
@@ -113,6 +124,7 @@ export async function updatePayment(input: unknown) {
         throw new DocumentLockedError(before.reason)
       }
 
+      const receivedBy = await resolveRecipient(organizationId, data.receivedBy)
       const updated = await db.payment.update({
         where: { id: data.id },
         data: {
@@ -120,6 +132,7 @@ export async function updatePayment(input: unknown) {
           date: toSafeWorkshopDate(data.date, await workshopTimeZone(organizationId)) ?? new Date(),
           method: data.method,
           note: data.note || null,
+          receivedBy,
         },
       })
 
@@ -237,3 +250,4 @@ export async function getPaidTotal(serviceRecordId: string) {
     }
   )
 }
+

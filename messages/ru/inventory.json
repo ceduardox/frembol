@@ -129,7 +129,10 @@
     "descriptionPlaceholder": "Описание запчасти...",
     "cancel": "Отмена",
     "saveChanges": "Сохранить изменения",
-    "addPart": "Добавить запчасть"
+    "addPart": "Добавить запчасть",
+    "sectionDetails": "Part details",
+    "sectionStock": "Stock & pricing",
+    "sectionSupplier": "Supplier"
   },
   "openMenu": "Открыть меню",
   "history": {

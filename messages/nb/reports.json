@@ -14,7 +14,8 @@
     "retention": "Kundelojalitet",
     "vehicles": "Kjøretøy",
     "techniciansOverview": "Oversikt",
-    "clockedTime": "Registrert tid"
+    "clockedTime": "Registrert tid",
+    "profit": "Profitability"
   },
   "dateRange": {
     "to": "til",
@@ -55,7 +56,7 @@
     "outstandingDesc": "Fakturert men ikke betalt ennå",
     "servicesDesc": "Totalt fullførte arbeidsordrer",
     "partsCostDesc": "Innkjøpskostnad for deler brukt i tjenester",
-    "netProfitDesc": "Netto fortjeneste deler pluss arbeidsinntekter",
+    "netProfitDesc": "Gross profit minus other expenses",
     "monthlyRevenue": "Månedlige Inntekter",
     "revenueByType": "Inntekter etter Type",
     "monthlyBreakdown": "Månedlig Oversikt",
@@ -68,7 +69,13 @@
       "laborRevenue": "Arbeid",
       "netProfit": "Nettoresultat",
       "count": "Antall"
-    }
+    },
+    "laborCost": "Labor Cost",
+    "otherExpenses": "Other Expenses",
+    "grossProfit": "Gross Profit",
+    "laborCostDesc": "Wages paid for the work",
+    "otherExpensesDesc": "Rent, food, services and other expenses",
+    "grossProfitDesc": "Revenue minus parts and labor cost"
   },
   "pastDueInvoices": {
     "totalPastDue": "Fakturaer til gode",

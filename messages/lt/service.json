@@ -171,7 +171,11 @@
     "deleteRow": "Ištrinti eilutę",
     "outOfStock": "Nėra sandėlyje",
     "onBackorder": "Užsakoma ({count})",
-    "nameMissingHint": "Eilutės be dalies pavadinimo neišsaugomos."
+    "nameMissingHint": "Eilutės be dalies pavadinimo neišsaugomos.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Darbai ir paslaugos",
@@ -221,7 +225,9 @@
     "taxIncluded": "Mokestis (įsk.)",
     "total": "Iš viso",
     "inclusiveModeHint": "Eilučių kainos įvedamos su mokesčiu. Sumos rodo paskirstymą be mokesčio + mokestis.",
-    "partsCost": "Dalių savikaina (vidinė)"
+    "partsCost": "Dalių savikaina (vidinė)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Pastabos",
@@ -302,7 +308,9 @@
     "updated": "Mokėjimas atnaujintas",
     "paidInFull": "Apmokėta visiškai",
     "failedUpdate": "Nepavyko atnaujinti mokėjimo",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Ištrinti priedą",

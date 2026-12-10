@@ -171,7 +171,11 @@
     "deleteRow": "Supprimer la ligne",
     "outOfStock": "En rupture de stock",
     "onBackorder": "En réapprovisionnement ({count})",
-    "nameMissingHint": "Les lignes sans nom de pièce ne sont pas enregistrées."
+    "nameMissingHint": "Les lignes sans nom de pièce ne sont pas enregistrées.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Main-d'œuvre",
@@ -221,7 +225,9 @@
     "taxIncluded": "Taxe (incl.)",
     "total": "Total",
     "inclusiveModeHint": "Les prix de ligne sont saisis taxe incluse. Les totaux affichent la répartition net + taxe.",
-    "partsCost": "Coût des pièces (interne)"
+    "partsCost": "Coût des pièces (interne)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Notes",
@@ -302,7 +308,9 @@
     "updated": "Paiement mis à jour",
     "paidInFull": "Payé intégralement",
     "failedUpdate": "Impossible de mettre à jour le paiement",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Supprimer la Pièce Jointe",

@@ -140,8 +140,18 @@ const breadcrumbMap: Record<string, BreadcrumbSegment[]> = {
   '/billing': [{ key: 'billing', href: '/billing' }, { key: 'billingHistory' }],
   '/inventory': [{ key: 'inventory', href: '/inventory' }, { key: 'allParts' }],
   '/reports': [{ key: 'reports', href: '/reports' }, { key: 'reports' }],
+  '/reports/profit/jobs': [
+    { key: 'reports', href: '/reports' },
+    { key: 'jobsDetail' },
+  ],
   '/timesheets': [{ key: 'timesheets' }],
   '/salaries': [{ key: 'salaries' }],
+  '/salaries/profit': [{ key: 'salaries', href: '/salaries' }, { key: 'dailyProfit' }],
+  '/salaries/profit/jobs': [
+    { key: 'salaries', href: '/salaries' },
+    { key: 'dailyProfit', href: '/salaries/profit' },
+    { key: 'jobsDetail' },
+  ],
   '/reminders': [{ key: 'reminders', href: '/reminders' }, { key: 'allReminders' }],
   '/work-board': [{ key: 'workBoard' }],
   '/work-board/presenter': [{ key: 'workBoard', href: '/work-board' }, { key: 'presenter' }],

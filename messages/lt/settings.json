@@ -1047,7 +1047,17 @@
     "publicTermsUrl": "Viešas sąlygų URL",
     "publicTermsUrlHint": "Pasidalinkite šiuo URL su Vipps arba nurodykite iš savo svetainės.",
     "savePayment": "Išsaugoti mokėjimo nustatymus",
-    "saved": "Mokėjimo nustatymai išsaugoti"
+    "saved": "Mokėjimo nustatymai išsaugoti",
+    "recipientsTitle": "Payment recipients",
+    "recipientsDescription": "People enabled to receive payments. They will appear when recording a payment.",
+    "recipientName": "Name",
+    "recipientPlaceholder": "e.g. Iris",
+    "addRecipient": "Add",
+    "recipientsEmpty": "No recipients yet.",
+    "recipientAdded": "Recipient added",
+    "recipientDeleted": "Recipient deleted",
+    "recipientsSaveFailed": "Could not save the recipient.",
+    "deleteRecipient": "Delete recipient"
   },
   "tax": {
     "title": "Mokestis",

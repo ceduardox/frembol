@@ -14,7 +14,8 @@
     "retention": "Retenção",
     "vehicles": "Veículos",
     "techniciansOverview": "Visão geral",
-    "clockedTime": "Tempo registrado"
+    "clockedTime": "Tempo registrado",
+    "profit": "Profitability"
   },
   "dateRange": {
     "to": "até",
@@ -55,7 +56,7 @@
     "outstandingDesc": "Faturado mas ainda não pago",
     "servicesDesc": "Total de ordens de serviço concluídas",
     "partsCostDesc": "Custo de compra das peças usadas nos serviços",
-    "netProfitDesc": "Lucro líquido de peças mais receita de mão de obra",
+    "netProfitDesc": "Gross profit minus other expenses",
     "monthlyRevenue": "Receita Mensal",
     "revenueByType": "Receita por Tipo",
     "monthlyBreakdown": "Detalhamento Mensal",
@@ -68,7 +69,13 @@
       "laborRevenue": "Mão de Obra",
       "netProfit": "Lucro líquido",
       "count": "Quantidade"
-    }
+    },
+    "laborCost": "Labor Cost",
+    "otherExpenses": "Other Expenses",
+    "grossProfit": "Gross Profit",
+    "laborCostDesc": "Wages paid for the work",
+    "otherExpensesDesc": "Rent, food, services and other expenses",
+    "grossProfitDesc": "Revenue minus parts and labor cost"
   },
   "pastDueInvoices": {
     "totalPastDue": "Faturas a receber",

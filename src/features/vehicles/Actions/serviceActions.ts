@@ -561,6 +561,7 @@ export async function createServiceRecord(input: unknown) {
               unitCost: resolvedUnitCost,
               markupPercent: p.markupPercent ?? 0,
               inventoryPartId: p.inventoryPartId || null,
+              receiptUrl: p.receiptUrl || null,
               serviceRecordId: created.id,
             })
           }
@@ -847,6 +848,7 @@ export async function updateServiceRecord(input: unknown) {
                 unitCost: p.unitCost ?? 0,
                 markupPercent: p.markupPercent ?? 0,
                 inventoryPartId: p.inventoryPartId || null,
+                receiptUrl: p.receiptUrl || null,
                 serviceRecordId: id,
               })),
             })

@@ -4,7 +4,19 @@ import { useRef, useCallback, useState, useEffect, useId, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { GripVertical, Package, Percent, Plus, ScanBarcode, Trash2 } from 'lucide-react'
+import {
+  Camera,
+  FileText,
+  GripVertical,
+  Loader2,
+  Package,
+  Percent,
+  Plus,
+  ScanBarcode,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { toast } from 'sonner'
 import { IconActionButton } from '@/components/icon-action-button'
 import { FieldRow } from '@/components/line-item-field'
 import { cn } from '@/lib/utils'
@@ -287,18 +299,118 @@ function SortablePartRow({
           <div className="flex h-8 @2xl:h-9 items-center rounded-md bg-sky-500/10 @2xl:bg-muted/50 px-2.5 @2xl:px-3 text-xs @2xl:text-sm font-semibold text-sky-700 dark:text-sky-300 @2xl:text-foreground">
             {formatCurrency(part.total, currencyCode)}
           </div>
+          <div className="flex items-center gap-0.5">
+            <PartReceiptButton
+              receiptUrl={part.receiptUrl}
+              onChange={(url) => updatePart(index, 'receiptUrl', url)}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 @2xl:h-9 @2xl:w-9 shrink-0 text-muted-foreground hover:text-destructive active:scale-90"
+              onClick={onDelete}
+              aria-label={t('deleteRow')}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function PartReceiptButton({
+  receiptUrl,
+  onChange,
+}: {
+  receiptUrl?: string | null
+  onChange: (url: string) => void
+}) {
+  const t = useTranslations('service.parts')
+  const [uploading, setUploading] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const isImage = Boolean(receiptUrl && /\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(receiptUrl))
+
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    setUploading(true)
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const res = await fetch('/api/protected/upload/service-files', { method: 'POST', body })
+      if (!res.ok) {
+        const error = await res.json().catch(() => null)
+        toast.error(error?.error || t('receiptUploadFailed'))
+        return
+      }
+      const data = (await res.json()) as { url: string }
+      onChange(data.url)
+    } catch {
+      toast.error(t('receiptUploadFailed'))
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-0.5">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*,application/pdf"
+        className="hidden"
+        onChange={handleFile}
+      />
+      {receiptUrl ? (
+        <>
+          <a
+            href={receiptUrl}
+            target="_blank"
+            rel="noreferrer"
+            title={t('receipt')}
+            className="flex h-6 w-6 items-center justify-center overflow-hidden rounded border border-border/60 text-muted-foreground hover:text-foreground"
+          >
+            {isImage ? (
+              <img src={receiptUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <FileText className="h-3.5 w-3.5" />
+            )}
+          </a>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8 @2xl:h-9 @2xl:w-9 shrink-0 text-muted-foreground hover:text-destructive active:scale-90"
-            onClick={onDelete}
-            aria-label={t('deleteRow')}
+            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+            onClick={() => onChange('')}
+            aria-label={t('removeReceipt')}
+            title={t('removeReceipt')}
           >
-            <Trash2 className="h-4 w-4" />
+            <X className="h-3 w-3" />
           </Button>
-        </div>
-      </div>
+        </>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 @2xl:h-9 @2xl:w-9 text-muted-foreground hover:text-foreground"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          aria-label={t('uploadReceipt')}
+          title={t('uploadReceipt')}
+        >
+          {uploading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Camera className="h-4 w-4" />
+          )}
+        </Button>
+      )}
     </div>
   )
 }

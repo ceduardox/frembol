@@ -1,0 +1,33 @@
+{
+  "title": "Expenses",
+  "description": "Money spent outside parts and payroll: rent, food, services and more.",
+  "add": "Add expense",
+  "edit": "Edit expense",
+  "category": "Category",
+  "descriptionLabel": "Description",
+  "descriptionPlaceholder": "What was it for?",
+  "amount": "Amount",
+  "date": "Date",
+  "paymentMethod": "Payment method",
+  "paymentMethodPlaceholder": "Cash, transfer...",
+  "from": "From",
+  "to": "To",
+  "filter": "Filter",
+  "total": "Total",
+  "empty": "No expenses in this period.",
+  "deleteTitle": "Delete expense",
+  "deleteConfirm": "Delete this expense? This cannot be undone.",
+  "saved": "Expense saved",
+  "deleted": "Expense deleted",
+  "failed": "Could not save the expense",
+  "invalidAmount": "Enter an amount greater than zero",
+  "categories": {
+    "rent": "Rent",
+    "food": "Food",
+    "utilities": "Services",
+    "transport": "Transport",
+    "supplies": "Supplies",
+    "salary": "Wages",
+    "other": "Other"
+  }
+}

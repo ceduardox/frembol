@@ -41,6 +41,7 @@ export function SalaryProfileDialog({
   const t = useTranslations('common.salaries')
   const router = useRouter()
   const [amount, setAmount] = useState('')
+  const [dailyRate, setDailyRate] = useState('')
   const [startDate, setStartDate] = useState('')
   const [cycleType, setCycleType] = useState<'monthly' | 'days30'>('monthly')
   const [cycleDay, setCycleDay] = useState('1')
@@ -49,6 +50,7 @@ export function SalaryProfileDialog({
   useEffect(() => {
     if (!open) return
     setAmount(String(profile.monthlyAmount || ''))
+    setDailyRate(profile.dailyRate ? String(profile.dailyRate) : '')
     setStartDate(profile.startDate || '')
     setCycleType(profile.cycleType === 'days30' ? 'days30' : 'monthly')
     setCycleDay(String(profile.cycleDay || 1))
@@ -64,6 +66,7 @@ export function SalaryProfileDialog({
     const result = await updateSalaryProfile({
       id: profile.id,
       monthlyAmount: parsedAmount,
+      dailyRate: dailyRate.trim() ? Number(dailyRate) : null,
       startDate,
       cycleType,
       cycleDay: Number(cycleDay),
@@ -114,6 +117,24 @@ export function SalaryProfileDialog({
                 className="h-10"
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="salary-daily-rate">
+              {t('dailyRate')} ({currencyCode})
+            </Label>
+            <Input
+              id="salary-daily-rate"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={dailyRate}
+              onChange={(event) => setDailyRate(event.target.value)}
+              placeholder={t('dailyRatePlaceholder')}
+              disabled={saving}
+            />
+            <p className="text-muted-foreground text-xs">{t('dailyRateHint')}</p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

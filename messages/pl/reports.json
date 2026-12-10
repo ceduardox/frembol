@@ -14,7 +14,8 @@
     "retention": "Utrzymanie Klientów",
     "vehicles": "Pojazdy",
     "techniciansOverview": "Przegląd",
-    "clockedTime": "Zarejestrowany czas"
+    "clockedTime": "Zarejestrowany czas",
+    "profit": "Profitability"
   },
   "dateRange": {
     "to": "do",
@@ -55,7 +56,7 @@
     "outstandingDesc": "Zafakturowane, ale jeszcze nieopłacone",
     "servicesDesc": "Łączna liczba zrealizowanych zleceń",
     "partsCostDesc": "Koszt zakupu części użytych w usługach",
-    "netProfitDesc": "Zysk netto z części plus przychód z robocizny",
+    "netProfitDesc": "Gross profit minus other expenses",
     "monthlyRevenue": "Przychody Miesięczne",
     "revenueByType": "Przychody wg Typu",
     "monthlyBreakdown": "Zestawienie Miesięczne",
@@ -68,7 +69,13 @@
       "laborRevenue": "Robocizna",
       "netProfit": "Zysk netto",
       "count": "Ilość"
-    }
+    },
+    "laborCost": "Labor Cost",
+    "otherExpenses": "Other Expenses",
+    "grossProfit": "Gross Profit",
+    "laborCostDesc": "Wages paid for the work",
+    "otherExpensesDesc": "Rent, food, services and other expenses",
+    "grossProfitDesc": "Revenue minus parts and labor cost"
   },
   "pastDueInvoices": {
     "totalPastDue": "Faktury do zapłaty",

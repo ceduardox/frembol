@@ -66,7 +66,9 @@
     "tireForecast": "Gelecek sezon",
     "whatsapp": "WhatsApp",
     "inspectionReminders": "Muayene hatırlatmaları",
-    "salaries": "Maaşlar"
+    "salaries": "Maaşlar",
+    "dailyProfit": "Daily profitability",
+    "jobsDetail": "Job detail"
   },
   "search": "Ara...",
   "shortcut": "Ctrl+K",
@@ -154,6 +156,7 @@
       "reminders": "{count} vadesi gelen hatırlatma"
     },
     "wash": "Car wash",
-    "salaries": "Maaşlar"
+    "salaries": "Maaşlar",
+    "expenses": "Expenses"
   }
 }

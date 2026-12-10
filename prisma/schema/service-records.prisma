@@ -252,6 +252,9 @@ model Payment {
   date       DateTime @default(now())
   method     String   @default("other")
   note       String?
+  /// Name snapshotted from PaymentRecipient when the money was taken. Cash may
+  /// be handed to different people for the same invoice.
+  receivedBy String?
   provider   String?
   externalId String?
   createdAt  DateTime @default(now())
@@ -313,6 +316,10 @@ model ServicePart {
   unitCost        Float   @default(0)
   markupPercent   Float   @default(0)
   inventoryPartId String?
+  /// Photo or PDF of the purchase this line came from: the receipt the desk
+  /// photographed when the part was bought outside the stock room. Internal
+  /// evidence for the cost, never printed on the customer's invoice.
+  receiptUrl      String?
 
   serviceRecordId String
   serviceRecord   ServiceRecord @relation(fields: [serviceRecordId], references: [id], onDelete: Cascade)
@@ -430,3 +437,4 @@ model WorkOrderStatus {
   @@index([organizationId, stage, sortOrder])
   @@map("work_order_statuses")
 }
+

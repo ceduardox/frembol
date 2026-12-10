@@ -171,7 +171,11 @@
     "deleteRow": "Eliminar linha",
     "outOfStock": "Sem stock",
     "onBackorder": "Em encomenda ({count})",
-    "nameMissingHint": "As linhas sem nome da peça não são guardadas."
+    "nameMissingHint": "As linhas sem nome da peça não são guardadas.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Mão de obra e serviços",
@@ -221,7 +225,9 @@
     "taxIncluded": "IVA (incl.)",
     "total": "Total",
     "inclusiveModeHint": "Os preços das linhas são introduzidos com IVA incluído. Os totais mostram a divisão entre valor líquido e IVA.",
-    "partsCost": "Custo das peças (interno)"
+    "partsCost": "Custo das peças (interno)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Notas",
@@ -302,7 +308,9 @@
     "updated": "Pagamento atualizado",
     "paidInFull": "Pago na totalidade",
     "failedUpdate": "Falha ao atualizar o pagamento",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Eliminar anexo",

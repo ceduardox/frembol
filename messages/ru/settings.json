@@ -1047,7 +1047,17 @@
     "publicTermsUrl": "Публичный URL условий",
     "publicTermsUrlHint": "Предоставьте этот URL в Vipps или разместите на своём сайте.",
     "savePayment": "Сохранить настройки оплаты",
-    "saved": "Настройки оплаты сохранены"
+    "saved": "Настройки оплаты сохранены",
+    "recipientsTitle": "Payment recipients",
+    "recipientsDescription": "People enabled to receive payments. They will appear when recording a payment.",
+    "recipientName": "Name",
+    "recipientPlaceholder": "e.g. Iris",
+    "addRecipient": "Add",
+    "recipientsEmpty": "No recipients yet.",
+    "recipientAdded": "Recipient added",
+    "recipientDeleted": "Recipient deleted",
+    "recipientsSaveFailed": "Could not save the recipient.",
+    "deleteRecipient": "Delete recipient"
   },
   "tax": {
     "title": "Налог",

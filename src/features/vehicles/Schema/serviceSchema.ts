@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { uploadUrlSchema } from '@/lib/upload-url'
+import { optionalUploadUrlSchema, uploadUrlSchema } from '@/lib/upload-url'
 
 export const servicePartSchema = z.object({
   partNumber: z.string().optional(),
@@ -19,6 +19,7 @@ export const servicePartSchema = z.object({
    */
   markupPercent: z.coerce.number().min(-100).default(0),
   inventoryPartId: z.string().optional(),
+  receiptUrl: optionalUploadUrlSchema.optional(),
 })
 
 export const serviceLaborSchema = z.object({

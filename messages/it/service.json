@@ -171,7 +171,11 @@
     "deleteRow": "Elimina riga",
     "outOfStock": "Esaurito",
     "onBackorder": "In arretrato ({count})",
-    "nameMissingHint": "Le righe senza nome del ricambio non vengono salvate."
+    "nameMissingHint": "Le righe senza nome del ricambio non vengono salvate.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Manodopera",
@@ -221,7 +225,9 @@
     "taxIncluded": "Imposta (incl.)",
     "total": "Totale",
     "inclusiveModeHint": "I prezzi delle righe sono inseriti con imposta inclusa. I totali mostrano la suddivisione netto + imposta.",
-    "partsCost": "Costo ricambi (interno)"
+    "partsCost": "Costo ricambi (interno)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Note",
@@ -302,7 +308,9 @@
     "updated": "Pagamento aggiornato",
     "paidInFull": "Pagato per intero",
     "failedUpdate": "Impossibile aggiornare il pagamento",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Elimina Allegato",

@@ -176,6 +176,7 @@ export interface Payment {
   date: Date
   method: string
   note: string | null
+  receivedBy: string | null
   createdAt: Date
 }
 

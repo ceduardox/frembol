@@ -66,7 +66,9 @@
     "tireForecast": "Next season",
     "whatsapp": "WhatsApp",
     "inspectionReminders": "Inspection reminders",
-    "salaries": "Salaries"
+    "salaries": "Salaries",
+    "dailyProfit": "Daily profitability",
+    "jobsDetail": "Job detail"
   },
   "search": "Search...",
   "shortcut": "Ctrl+K",
@@ -154,6 +156,7 @@
       "reminders": "{count} reminders due"
     },
     "wash": "Car wash",
-    "salaries": "Salaries"
+    "salaries": "Salaries",
+    "expenses": "Expenses"
   }
 }

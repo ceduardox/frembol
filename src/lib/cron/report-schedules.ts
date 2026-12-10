@@ -143,6 +143,7 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
       partsCost: number
       partsRevenue: number
       laborRevenue: number
+      expenses: number
     }
   > = {}
   const byType: Record<string, { revenue: number; count: number }> = {}
@@ -151,7 +152,8 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
     totalCount = 0,
     totalPartsCost = 0,
     totalPartsRevenue = 0,
-    totalLaborRevenue = 0
+    totalLaborRevenue = 0,
+    totalExpenses = 0
 
   for (const r of records) {
     const total = r.totalAmount > 0 ? r.totalAmount : r.cost
@@ -171,6 +173,7 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
         partsCost: 0,
         partsRevenue: 0,
         laborRevenue: 0,
+        expenses: 0,
       }
     monthly[month].revenue += total
     monthly[month].collected += paid
@@ -190,12 +193,34 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
     byType[r.type].count += 1
   }
 
+  const expenseRows = await db.expense.findMany({
+    where: { organizationId: orgId, date: { gte: start, lte: end } },
+    select: { amount: true, date: true },
+  })
+  for (const expense of expenseRows) {
+    const month = workshopMonthKey(expense.date, timeZone)
+    if (!monthly[month]) {
+      monthly[month] = {
+        revenue: 0,
+        collected: 0,
+        count: 0,
+        partsCost: 0,
+        partsRevenue: 0,
+        laborRevenue: 0,
+        expenses: 0,
+      }
+    }
+    monthly[month].expenses += expense.amount
+    totalExpenses += expense.amount
+  }
+
   return {
     monthly: Object.entries(monthly).map(([month, d]) => ({
       month,
       ...d,
       partsNetProfit: d.partsRevenue - d.partsCost,
-      netProfit: d.partsRevenue - d.partsCost + d.laborRevenue,
+      grossProfit: d.partsRevenue - d.partsCost + d.laborRevenue,
+      netProfit: d.partsRevenue - d.partsCost + d.laborRevenue - d.expenses,
     })),
     byType: Object.entries(byType).map(([type, d]) => ({ type, ...d })),
     summary: {
@@ -207,7 +232,9 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
       totalPartsRevenue,
       totalPartsNetProfit: totalPartsRevenue - totalPartsCost,
       totalLaborRevenue,
-      netProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue,
+      totalExpenses,
+      grossProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue,
+      netProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue - totalExpenses,
     },
   }
 }

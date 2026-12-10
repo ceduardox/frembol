@@ -171,7 +171,11 @@
     "deleteRow": "Usuń wiersz",
     "outOfStock": "Brak w magazynie",
     "onBackorder": "W zamówieniu ({count})",
-    "nameMissingHint": "Wiersze bez nazwy części nie są zapisywane."
+    "nameMissingHint": "Wiersze bez nazwy części nie są zapisywane.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Praca",
@@ -221,7 +225,9 @@
     "taxIncluded": "Podatek (zaw.)",
     "total": "Razem",
     "inclusiveModeHint": "Ceny pozycji są wprowadzane z podatkiem. Sumy pokazują podział netto + podatek.",
-    "partsCost": "Koszt części (wewnętrzny)"
+    "partsCost": "Koszt części (wewnętrzny)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Notatki",
@@ -302,7 +308,9 @@
     "updated": "Płatność zaktualizowana",
     "paidInFull": "Zapłacono w całości",
     "failedUpdate": "Nie udało się zaktualizować płatności",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Usuń Załącznik",

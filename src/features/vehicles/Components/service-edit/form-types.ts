@@ -88,6 +88,7 @@ export const emptyPart = (defaultMarkupPercent: number = 0): ServicePartInput =>
   total: 0,
   unitCost: 0,
   markupPercent: defaultMarkupPercent,
+  receiptUrl: '',
 })
 
 export const makeEmptyLabor = (defaultRate: number): ServiceLaborInput => ({

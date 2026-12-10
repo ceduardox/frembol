@@ -14,7 +14,8 @@
     "retention": "Retención",
     "vehicles": "Vehículos",
     "techniciansOverview": "Resumen",
-    "clockedTime": "Tiempo registrado"
+    "clockedTime": "Tiempo registrado",
+    "profit": "Rentabilidad"
   },
   "dateRange": {
     "to": "a",
@@ -55,7 +56,7 @@
     "outstandingDesc": "Facturado pero aún no cobrado",
     "servicesDesc": "Total de órdenes de trabajo completadas",
     "partsCostDesc": "Coste de compra de piezas usadas en servicios",
-    "netProfitDesc": "Beneficio neto de repuestos más ingresos de mano de obra",
+    "netProfitDesc": "Utilidad bruta menos otros gastos",
     "monthlyRevenue": "Ingresos Mensuales",
     "revenueByType": "Ingresos por Tipo",
     "monthlyBreakdown": "Desglose Mensual",
@@ -68,7 +69,13 @@
       "laborRevenue": "Mano de Obra",
       "netProfit": "Beneficio neto",
       "count": "Cantidad"
-    }
+    },
+    "laborCost": "Costo de mano de obra",
+    "otherExpenses": "Otros gastos",
+    "grossProfit": "Utilidad bruta",
+    "laborCostDesc": "Pago a trabajadores por el trabajo",
+    "otherExpensesDesc": "Alquiler, comida, servicios y otros gastos",
+    "grossProfitDesc": "Ingresos menos costo de repuestos y mano de obra"
   },
   "pastDueInvoices": {
     "totalPastDue": "Facturas por cobrar",

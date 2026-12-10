@@ -171,7 +171,11 @@
     "deleteRow": "Zeile löschen",
     "outOfStock": "Nicht auf Lager",
     "onBackorder": "Im Rückstand ({count})",
-    "nameMissingHint": "Zeilen ohne Teilenamen werden nicht gespeichert."
+    "nameMissingHint": "Zeilen ohne Teilenamen werden nicht gespeichert.",
+    "receipt": "Purchase receipt",
+    "uploadReceipt": "Upload purchase receipt",
+    "removeReceipt": "Remove receipt",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "labor": {
     "title": "Arbeit",
@@ -221,7 +225,9 @@
     "taxIncluded": "Steuer (inkl.)",
     "total": "Gesamt",
     "inclusiveModeHint": "Zeilenpreise werden inklusive Steuer eingegeben. Die Summen zeigen die Aufteilung netto + Steuer.",
-    "partsCost": "Teilekosten (intern)"
+    "partsCost": "Teilekosten (intern)",
+    "laborCost": "Labor cost (internal)",
+    "profit": "Utility"
   },
   "notes": {
     "title": "Notizen",
@@ -302,7 +308,9 @@
     "updated": "Zahlung aktualisiert",
     "paidInFull": "Vollständig bezahlt",
     "failedUpdate": "Zahlung konnte nicht aktualisiert werden",
-    "adjustPrice": "Adjust service prices"
+    "adjustPrice": "Adjust service prices",
+    "receivedBy": "Received by",
+    "receivedByNone": "Not specified"
   },
   "attachments": {
     "deleteTitle": "Anlage löschen",

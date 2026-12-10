@@ -1047,7 +1047,17 @@
     "publicTermsUrl": "Offentlig vilkårs-URL",
     "publicTermsUrlHint": "Del denne URL-en med Vipps eller lenk den fra nettstedet ditt.",
     "savePayment": "Lagre betalingsinnstillinger",
-    "saved": "Betalingsinnstillinger lagret"
+    "saved": "Betalingsinnstillinger lagret",
+    "recipientsTitle": "Payment recipients",
+    "recipientsDescription": "People enabled to receive payments. They will appear when recording a payment.",
+    "recipientName": "Name",
+    "recipientPlaceholder": "e.g. Iris",
+    "addRecipient": "Add",
+    "recipientsEmpty": "No recipients yet.",
+    "recipientAdded": "Recipient added",
+    "recipientDeleted": "Recipient deleted",
+    "recipientsSaveFailed": "Could not save the recipient.",
+    "deleteRecipient": "Delete recipient"
   },
   "tax": {
     "title": "Avgift",

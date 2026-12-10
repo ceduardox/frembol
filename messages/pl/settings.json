@@ -1047,7 +1047,17 @@
     "publicTermsUrl": "Publiczny URL warunkow",
     "publicTermsUrlHint": "Udostępnij ten URL Vipps lub podlacz go ze swojej strony.",
     "savePayment": "Zapisz ustawienia platnosci",
-    "saved": "Ustawienia platnosci zapisane"
+    "saved": "Ustawienia platnosci zapisane",
+    "recipientsTitle": "Payment recipients",
+    "recipientsDescription": "People enabled to receive payments. They will appear when recording a payment.",
+    "recipientName": "Name",
+    "recipientPlaceholder": "e.g. Iris",
+    "addRecipient": "Add",
+    "recipientsEmpty": "No recipients yet.",
+    "recipientAdded": "Recipient added",
+    "recipientDeleted": "Recipient deleted",
+    "recipientsSaveFailed": "Could not save the recipient.",
+    "deleteRecipient": "Delete recipient"
   },
   "tax": {
     "title": "Podatek",

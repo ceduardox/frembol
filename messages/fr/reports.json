@@ -14,7 +14,8 @@
     "retention": "Fidélisation",
     "vehicles": "Véhicules",
     "techniciansOverview": "Vue d'ensemble",
-    "clockedTime": "Temps pointé"
+    "clockedTime": "Temps pointé",
+    "profit": "Profitability"
   },
   "dateRange": {
     "to": "au",
@@ -55,7 +56,7 @@
     "outstandingDesc": "Facturé mais pas encore encaissé",
     "servicesDesc": "Total des ordres de travail terminés",
     "partsCostDesc": "Coût d'achat des pièces utilisées",
-    "netProfitDesc": "Bénéfice net pièces plus revenus main-d'œuvre",
+    "netProfitDesc": "Gross profit minus other expenses",
     "monthlyRevenue": "Revenus Mensuels",
     "revenueByType": "Revenus par Type",
     "monthlyBreakdown": "Répartition Mensuelle",
@@ -68,7 +69,13 @@
       "laborRevenue": "Main-d'œuvre",
       "netProfit": "Bénéfice net",
       "count": "Nombre"
-    }
+    },
+    "laborCost": "Labor Cost",
+    "otherExpenses": "Other Expenses",
+    "grossProfit": "Gross Profit",
+    "laborCostDesc": "Wages paid for the work",
+    "otherExpensesDesc": "Rent, food, services and other expenses",
+    "grossProfitDesc": "Revenue minus parts and labor cost"
   },
   "pastDueInvoices": {
     "totalPastDue": "Factures à recevoir",
