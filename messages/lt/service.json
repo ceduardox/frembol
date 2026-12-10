@@ -175,7 +175,19 @@
     "receipt": "Purchase receipt",
     "uploadReceipt": "Upload purchase receipt",
     "removeReceipt": "Remove receipt",
-    "receiptUploadFailed": "Could not upload the receipt"
+    "receiptUploadFailed": "Could not upload the receipt",
+    "helpTitle": "What each field means",
+    "helpIntro": "Internal values are not shown to the customer.",
+    "helpPartNumber": "Part number: the part code.",
+    "helpName": "Name: description of the part or material.",
+    "helpQty": "Quantity: units used on this job.",
+    "helpCost": "Cost: what you paid the supplier. Internal, not shown to the customer.",
+    "helpMargin": "Margin %: percentage added to cost to suggest the selling price.",
+    "helpPrice": "Unit price: what you charge the customer. It does not have to match cost.",
+    "helpTotal": "Total: quantity × unit price.",
+    "helpReceipt": "Camera: attach a photo or PDF of the purchase receipt.",
+    "optional": "Optional",
+    "available": "Available: {quantity}"
   },
   "labor": {
     "title": "Darbai ir paslaugos",

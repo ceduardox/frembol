@@ -175,7 +175,19 @@
     "receipt": "Comprobante de compra",
     "uploadReceipt": "Subir comprobante de compra",
     "removeReceipt": "Quitar comprobante",
-    "receiptUploadFailed": "No se pudo subir el comprobante"
+    "receiptUploadFailed": "No se pudo subir el comprobante",
+    "helpTitle": "Qué significa cada campo",
+    "helpIntro": "Los datos internos no se muestran al cliente.",
+    "helpPartNumber": "N° de pieza: código del repuesto.",
+    "helpName": "Nombre: descripción de la pieza o material.",
+    "helpQty": "Cantidad: unidades usadas en este trabajo.",
+    "helpCost": "Costo: lo que pagaste al proveedor. Es interno y no se muestra al cliente.",
+    "helpMargin": "Margen %: porcentaje que se agrega al costo para sugerir el precio de venta.",
+    "helpPrice": "Precio unitario: lo que le cobrás al cliente. No tiene que ser igual al costo.",
+    "helpTotal": "Total: cantidad × precio unitario.",
+    "helpReceipt": "Cámara: adjunta la foto o PDF del comprobante de compra.",
+    "optional": "Opcional",
+    "available": "Disponibles: {quantity}"
   },
   "labor": {
     "title": "Mano de Obra",

@@ -1,8 +1,12 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { calculateTotals, discountAmountFor } from '@/lib/tax'
 import { normalizeWarranty, type WarrantyFields } from '@/lib/warranty'
-import { useDeferredCommit } from '@/hooks/use-deferred-commit'
-import { lineTotal, repricePartRow } from '@/features/inventory/Lib/partPricing'
+import {
+  lineTotal,
+  markupFromCostAndPrice,
+  priceFromCostAndMarkup,
+  roundMoney,
+} from '@/features/inventory/Lib/partPricing'
 import { reconcileConcernRows } from '@/features/vehicles/Lib/concernStory'
 import { addedLaborLines } from '@/features/vehicles/Lib/laborLines'
 import {
@@ -42,7 +46,6 @@ export function useServiceFormState({
   const [status, setStatus] = useState(initialData.status || 'completed')
   const [concerns, setConcerns] = useState<ConcernRow[]>(initialData.concerns || [])
   const [partItems, setPartItems] = useState<ServicePartInput[]>(initialData.partItems || [])
-  const { schedule: scheduleCommit, cancel: cancelCommit } = useDeferredCommit()
   const [laborItems, setLaborItems] = useState<ServiceLaborInput[]>(initialData.laborItems || [])
   const [taxRate, setTaxRate] = useState(initialData.taxRate ?? defaultTaxRate)
   const [taxInclusive] = useState<boolean>(initialData.taxInclusive ?? false)
@@ -317,17 +320,43 @@ export function useServiceFormState({
       value: string | number,
       options: { commit?: boolean } = {}
     ) => {
-      // Any edit ends the wait on the previous one.
-      cancelCommit()
+      void options
       setPartItems((prev) => {
         const updated = [...prev]
         const part = { ...updated[index], [field]: value }
+        const rawMarkup = String(part.markupPercent ?? '').trim()
+        const markup = Number(rawMarkup)
 
-        if (field === 'unitCost' || field === 'markupPercent' || field === 'unitPrice') {
-          const priced = repricePartRow(part, field, options)
-          part.unitPrice = priced.unitPrice
-          part.markupPercent = priced.markupPercent
-          part.priceOverridden = priced.priceOverridden
+        if (field === 'unitPrice') {
+          // Typing the selling price derives the margin, as it always did.
+          const rawPrice = String(part.unitPrice ?? '').trim()
+          part.unitPrice = rawPrice === '' ? 0 : roundMoney(part.unitPrice)
+          part.markupPercent =
+            rawPrice === '' || Number(part.unitCost) <= 0
+              ? 0
+              : markupFromCostAndPrice(part.unitCost, part.unitPrice)
+          part.priceOverridden = true
+        } else if (field === 'markupPercent') {
+          if (rawMarkup !== '' && Number.isFinite(markup)) {
+            const roundedMarkup = Math.round(markup * 10) / 10
+            part.markupPercent = roundedMarkup
+            part.unitPrice = priceFromCostAndMarkup(part.unitCost, roundedMarkup)
+            part.priceOverridden = false
+          } else {
+            part.priceOverridden = true
+          }
+        } else if (field === 'unitCost') {
+          const price = Number(part.unitPrice)
+          if (part.priceOverridden) {
+            // The price was typed by hand: cost now only tells us the
+            // percentage that price represents.
+            part.markupPercent =
+              price > 0 && Number(part.unitCost) > 0
+                ? markupFromCostAndPrice(part.unitCost, price)
+                : 0
+          } else if (rawMarkup !== '' && Number.isFinite(markup) && markup > 0) {
+            part.unitPrice = priceFromCostAndMarkup(part.unitCost, markup)
+          }
         }
 
         if (
@@ -342,23 +371,9 @@ export function useServiceFormState({
         return updated
       })
 
-      // A cost typed under a hand-set price restates the margin once typing
-      // stops, so it lands on its own without needing the field to be left.
-      if (field === 'unitCost' && !options.commit) {
-        scheduleCommit(() =>
-          setPartItems((prev) => {
-            const row = prev[index]
-            if (!row?.priceOverridden) return prev
-            const updated = [...prev]
-            updated[index] = { ...row, ...repricePartRow(row, 'unitCost', { commit: true }) }
-            return updated
-          })
-        )
-      }
-
       markDirty()
     },
-    [markDirty, cancelCommit, scheduleCommit]
+    [markDirty]
   )
 
   const updateLabor = useCallback(

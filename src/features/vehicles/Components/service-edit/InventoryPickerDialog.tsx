@@ -95,8 +95,11 @@ export function InventoryPickerDialog({
             <button
               key={ip.id}
               type="button"
-              className="w-full text-left rounded-md px-2.5 py-1.5 hover:bg-accent transition-colors flex items-center justify-between gap-4"
+              disabled={ip.quantity <= 0}
+              title={ip.quantity <= 0 ? t('outOfStock') : undefined}
+              className="w-full text-left rounded-md px-2.5 py-1.5 hover:bg-accent transition-colors flex items-center justify-between gap-4 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
               onClick={() => {
+                if (ip.quantity <= 0) return
                 // When markup-applies-to-inventory is enabled, recompute the sell price
                 // from cost + default markup. Otherwise fall back to the inventory's
                 // own sellPrice (which has its own separate markup system).
@@ -153,13 +156,23 @@ export function InventoryPickerDialog({
                 ) : (
                   <span>{formatCurrency(ip.unitCost, currencyCode)}</span>
                 )}
-                {ip.quantity > 0 ? (
-                  <span>{t('inStock', { quantity: formatQuantity(ip.quantity, ip.unit) })}</span>
-                ) : ip.quantity === 0 ? (
+                <span
+                  className={
+                    ip.quantity > 0
+                      ? 'text-foreground'
+                      : 'font-medium text-amber-600 dark:text-amber-500'
+                  }
+                >
+                  {t('available', {
+                    quantity: formatQuantity(Math.max(0, ip.quantity), ip.unit),
+                  })}
+                </span>
+                {ip.quantity === 0 && (
                   <span className="font-medium text-amber-600 dark:text-amber-500">
                     {t('outOfStock')}
                   </span>
-                ) : (
+                )}
+                {ip.quantity < 0 && (
                   <span className="font-medium text-red-600 dark:text-red-500">
                     {t('onBackorder', { count: Math.abs(ip.quantity) })}
                   </span>
