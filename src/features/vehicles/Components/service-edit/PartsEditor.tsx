@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useCallback, useState, useEffect, useId, useMemo } from 'react'
+import { useRef, useCallback, useState, useEffect, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Input } from '@/components/ui/input'
@@ -20,11 +20,9 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { IconActionButton } from '@/components/icon-action-button'
-import { FieldRow } from '@/components/line-item-field'
 import { cn } from '@/lib/utils'
 import { AppCard } from '@/components/app-card'
 import { useModernWorkOrder } from '@/components/work-order-layout-context'
-import mobileStyles from '../service-page/modern/mobile-work-order.module.css'
 import { useFormatCurrency } from '@/components/currency-settings-context'
 import { useTranslations } from 'next-intl'
 import type { ServicePartInput } from '@/features/vehicles/Schema/serviceSchema'
@@ -48,6 +46,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 
+import { PartCategoryCombobox } from '@/features/inventory/Components/PartCategoryCombobox'
 import {
   PartNameSuggestions,
   type PartSuggestion,
@@ -93,13 +92,13 @@ function SortablePartRow({
   onSelectSuggestion,
   defaultMarkupPercent,
   markupAppliesToInventory,
-  categoryListId,
+  categories,
 }: {
   id: string
   part: ServicePartInput
   index: number
-  /** The datalist of categories the workshop's stock already uses. */
-  categoryListId: string
+  /** Categories the workshop's stock already uses. */
+  categories: string[]
   updatePart: (
     index: number,
     field: keyof ServicePartInput,
@@ -116,8 +115,6 @@ function SortablePartRow({
   dragEnabled: boolean
 }) {
   const modern = useModernWorkOrder()
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const tMobile = useTranslations('service.mobileWork')
   const formatCurrency = useFormatCurrency()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id,
@@ -136,191 +133,207 @@ function SortablePartRow({
     <div
       ref={dragEnabled ? setNodeRef : undefined}
       style={style}
-      data-details-open={detailsOpen}
       className={cn(
-        'grid grid-cols-[auto_1fr] items-start gap-2 rounded-xl border border-border/80 bg-card/60 p-3 shadow-2xs hover:border-sky-500/30 transition-all',
-        '@2xl:grid-cols-[24px_minmax(0,1fr)_minmax(0,2fr)_minmax(0,0.6fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_74px] @2xl:rounded-none @2xl:border-0 @2xl:bg-transparent @2xl:p-0 @2xl:shadow-none',
-        isDragging && dragEnabled && 'z-10 opacity-75',
-        modern && mobileStyles.partRow
+        'rounded-xl border border-border/80 bg-card/60 p-3 shadow-2xs transition-all hover:border-sky-500/30 @2xl:p-4',
+        isDragging && dragEnabled && 'z-10 opacity-75'
       )}
     >
-      <button
-        type="button"
-        className="flex h-9 w-6 cursor-grab items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
-        {...(dragEnabled ? { ...attributes, ...listeners } : {})}
-      >
-        <GripVertical className="h-4 w-4" />
-      </button>
-
-      <div className="grid min-w-0 grid-cols-2 gap-2.5 @2xl:contents">
-        {/* Part Number & Category: spans full width on mobile, 1st column on desktop */}
-        <FieldRow
-          label={t('partNumber')}
-          className={cn('col-span-2 @2xl:col-span-1', modern && mobileStyles.partDetail)}
+      <div className="flex items-start gap-2 @2xl:gap-3">
+        <button
+          type="button"
+          className="flex h-9 w-6 shrink-0 cursor-grab items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
+          {...(dragEnabled ? { ...attributes, ...listeners } : {})}
         >
-          <div className="flex w-full flex-col gap-1">
-            <Input
-              placeholder={t('partNumber')}
-              value={part.partNumber ?? ''}
-              onChange={(e) => updatePart(index, 'partNumber', e.target.value)}
-              className="h-8 @2xl:h-9 text-xs @2xl:text-sm placeholder:text-[11px]"
-            />
-            <Input
-              list={categoryListId}
-              placeholder={t('category')}
-              aria-label={t('category')}
-              value={part.category ?? ''}
-              onChange={(e) => updatePart(index, 'category', e.target.value)}
-              className="h-7 text-xs placeholder:text-[11px]"
-            />
-          </div>
-        </FieldRow>
+          <GripVertical className="h-4 w-4" />
+        </button>
 
-
-        {/* Name: spans full width on mobile, 2nd column on desktop */}
-        <FieldRow
-          label={t('name')}
-          className="col-span-2 order-first @2xl:order-none @2xl:col-span-1"
-        >
-          <div className="relative w-full">
-            <Textarea
-              placeholder={t('namePlaceholder')}
-              value={part.name}
-              onChange={(e) => updatePart(index, 'name', e.target.value)}
-              rows={1}
-              aria-invalid={nameMissing}
-              className={cn(
-                'min-h-9 w-full resize-none font-medium text-sm placeholder:text-[11px]',
-                nameMissing && 'border-destructive focus-visible:ring-destructive'
-              )}
-            />
-            <PartNameSuggestions
-              query={part.name}
-              parts={inventoryParts}
-              disabled={!!part.inventoryPartId}
-              currencyCode={currencyCode}
-              defaultMarkupPercent={defaultMarkupPercent}
-              markupAppliesToInventory={markupAppliesToInventory}
-              onSelect={(picked) => onSelectSuggestion(index, picked)}
-            />
-          </div>
-        </FieldRow>
-
-        {/* Quantity */}
-        <FieldRow label={t('qty')} className="col-span-1">
-          <div className="relative w-full">
-            <Input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="any"
-              value={part.quantity}
-              onChange={(e) => updatePart(index, 'quantity', e.target.value)}
-              className={cn('h-8 @2xl:h-9 text-xs @2xl:text-sm placeholder:text-[11px]', part.unit && 'pr-9')}
-            />
-            {part.unit && (
-              <span className="pointer-events-none absolute right-2 top-1/2 max-w-8 -translate-y-1/2 truncate text-xs text-muted-foreground">
-                {part.unit}
-              </span>
-            )}
-          </div>
-        </FieldRow>
-
-        {/* Unit Price on mobile (paired with Quantity), in table order on desktop */}
-        <FieldRow
-          label={t('unitCost')}
-          hint={t('unitCostHint')}
-          className={cn('col-span-1', modern && mobileStyles.partDetail)}
-        >
-          <Input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            placeholder={t('unitCost')}
-            title={t('unitCostHint')}
-            value={part.unitCost ?? 0}
-            onChange={(e) => updatePart(index, 'unitCost', e.target.value)}
-            onBlur={(e) => updatePart(index, 'unitCost', e.target.value, { commit: true })}
-            className="h-8 @2xl:h-9 text-xs @2xl:text-sm placeholder:text-[11px]"
-          />
-        </FieldRow>
-
-        {/* Markup Percent */}
-        <FieldRow
-          label={t('markupPercent')}
-          hint={t('markupPercentHint')}
-          className={cn('col-span-1', modern && mobileStyles.partDetail)}
-        >
-          <div className="relative w-full">
-            <Input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.1"
-              placeholder={t('markupPercent')}
-              title={t('markupPercentHint')}
-              value={part.markupPercent || ''}
-              onChange={(e) => updatePart(index, 'markupPercent', e.target.value)}
-              className="h-8 @2xl:h-9 text-xs @2xl:text-sm pr-6 placeholder:text-[11px]"
-            />
-            <Percent className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-          </div>
-        </FieldRow>
-
-        {/* Unit Price */}
-        <FieldRow
-          label={t('unitPrice')}
-          className={cn('col-span-1', modern && mobileStyles.partDetail)}
-        >
-          <Input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="0.01"
-            placeholder={t('optional')}
-            value={part.unitPrice || ''}
-            onChange={(e) => updatePart(index, 'unitPrice', e.target.value)}
-            className="h-8 @2xl:h-9 text-xs @2xl:text-sm placeholder:text-[11px]"
-          />
-        </FieldRow>
-
-        {modern && (
-          <button
-            type="button"
-            aria-expanded={detailsOpen}
-            className={mobileStyles.partToggle}
-            onClick={() => setDetailsOpen(!detailsOpen)}
-          >
-            {tMobile('priceDetails')} {detailsOpen ? '−' : '+'}
-          </button>
-        )}
-        {/* Total & Delete Action */}
-        <div className="col-span-2 flex items-center justify-between border-t border-border/50 pt-2 @2xl:contents">
-          <span className="text-xs text-muted-foreground font-medium @2xl:hidden">
-            {t('total')}:
-          </span>
-          <div className="flex h-8 @2xl:h-9 items-center rounded-md bg-sky-500/10 @2xl:bg-muted/50 px-2.5 @2xl:px-3 text-xs @2xl:text-sm font-semibold text-sky-700 dark:text-sky-300 @2xl:text-foreground">
-            {formatCurrency(part.total, currencyCode)}
-          </div>
-          <div className="flex items-center gap-0.5">
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex items-center justify-end gap-1">
             <PartReceiptButton
               receiptUrl={part.receiptUrl}
               onChange={(url) => updatePart(index, 'receiptUrl', url)}
             />
+            <FieldInfo text={t('helpReceipt')} label={t('uploadReceipt')} />
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="h-8 w-8 @2xl:h-9 @2xl:w-9 shrink-0 text-muted-foreground hover:text-destructive active:scale-90"
+              className="h-9 w-9 shrink-0 text-rose-500 hover:text-rose-400 active:scale-90"
               onClick={onDelete}
               aria-label={t('deleteRow')}
+              title={t('helpDelete')}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
+
+          <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
+            <LabeledField label={t('partNumber')} hint={t('helpPartNumber')} className="col-span-2 @2xl:col-span-1">
+              <Input
+                placeholder={t('partNumber')}
+                value={part.partNumber ?? ''}
+                onChange={(e) => updatePart(index, 'partNumber', e.target.value)}
+                className="h-9 text-sm placeholder:text-[11px]"
+              />
+            </LabeledField>
+
+            <LabeledField label={t('category')} hint={t('helpCategory')} className="col-span-2 @2xl:col-span-1">
+              <PartCategoryCombobox
+                value={part.category ?? ''}
+                categories={categories}
+                onChange={(value) => updatePart(index, 'category', value)}
+                placeholder={t('category')}
+                className="h-9 text-sm"
+              />
+            </LabeledField>
+
+            <LabeledField label={t('name')} hint={t('helpName')} className="col-span-2 @2xl:col-span-1">
+              <div className="relative w-full">
+                <Textarea
+                  placeholder={t('namePlaceholder')}
+                  value={part.name}
+                  onChange={(e) => updatePart(index, 'name', e.target.value)}
+                  rows={1}
+                  aria-invalid={nameMissing}
+                  className={cn(
+                    'min-h-9 w-full resize-none font-medium text-sm placeholder:text-[11px]',
+                    nameMissing && 'border-destructive focus-visible:ring-destructive'
+                  )}
+                />
+                <PartNameSuggestions
+                  query={part.name}
+                  parts={inventoryParts}
+                  disabled={!!part.inventoryPartId}
+                  currencyCode={currencyCode}
+                  defaultMarkupPercent={defaultMarkupPercent}
+                  markupAppliesToInventory={markupAppliesToInventory}
+                  onSelect={(picked) => onSelectSuggestion(index, picked)}
+                />
+              </div>
+            </LabeledField>
+
+
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-5">
+            <LabeledField label={t('qty')} hint={t('helpQty')}>
+              <div className="relative w-full">
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  value={part.quantity}
+                  onChange={(e) => updatePart(index, 'quantity', e.target.value)}
+                  className={cn('h-9 text-sm placeholder:text-[11px]', part.unit && 'pr-9')}
+                />
+                {part.unit && (
+                  <span className="pointer-events-none absolute right-2 top-1/2 max-w-8 -translate-y-1/2 truncate text-xs text-muted-foreground">
+                    {part.unit}
+                  </span>
+                )}
+              </div>
+            </LabeledField>
+
+            <LabeledField label={t('unitCost')} hint={t('helpCost')}>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                placeholder={t('unitCost')}
+                title={t('unitCostHint')}
+                value={part.unitCost ?? 0}
+                onChange={(e) => updatePart(index, 'unitCost', e.target.value)}
+                onBlur={(e) => updatePart(index, 'unitCost', e.target.value, { commit: true })}
+                className="h-9 text-sm placeholder:text-[11px]"
+              />
+            </LabeledField>
+
+            <LabeledField label={t('markupPercent')} hint={t('helpMargin')}>
+              <div className="relative w-full">
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="0.1"
+                  placeholder={t('markupPercent')}
+                  title={t('markupPercentHint')}
+                  value={part.markupPercent || ''}
+                  onChange={(e) => updatePart(index, 'markupPercent', e.target.value)}
+                  className="h-9 pr-7 text-sm placeholder:text-[11px]"
+                />
+                <Percent className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              </div>
+            </LabeledField>
+
+            <LabeledField label={t('unitPrice')} hint={t('helpPrice')}>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                step="0.01"
+                placeholder={t('optional')}
+                value={part.unitPrice || ''}
+                onChange={(e) => updatePart(index, 'unitPrice', e.target.value)}
+                className="h-9 text-sm placeholder:text-[11px]"
+              />
+            </LabeledField>
+
+            <LabeledField label={t('total')} hint={t('helpTotal')} className="col-span-2 @2xl:col-span-1">
+              <div className="flex h-9 items-center rounded-md bg-muted/50 px-3 text-sm font-semibold text-foreground">
+                {formatCurrency(part.total, currencyCode)}
+              </div>
+            </LabeledField>
+          </div>
         </div>
       </div>
+    </div>
+  )
+
+}
+
+function FieldInfo({ text, label }: { text: string; label: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-sky-500 inline-flex h-4 w-4 items-center justify-center rounded-full"
+          aria-label={label}
+          title={label}
+        >
+          <Info className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 p-3 text-xs">
+        {text}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function LabeledField({
+  label,
+  hint,
+  className,
+  children,
+}: {
+  label: string
+  hint?: string
+  className?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      <span
+        className="text-muted-foreground flex items-center gap-1 text-[11px] font-medium"
+        title={hint}
+      >
+        {label}
+        {hint && <FieldInfo text={hint} label={label} />}
+      </span>
+      {children}
     </div>
   )
 }
@@ -389,7 +402,7 @@ function PartReceiptButton({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+            className="h-6 w-6 text-rose-500 hover:text-rose-400"
             onClick={() => onChange('')}
             aria-label={t('removeReceipt')}
             title={t('removeReceipt')}
@@ -402,11 +415,11 @@ function PartReceiptButton({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-8 w-8 @2xl:h-9 @2xl:w-9 text-muted-foreground hover:text-foreground"
+          className="h-8 w-8 @2xl:h-9 @2xl:w-9 text-sky-500 hover:text-sky-400"
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
           aria-label={t('uploadReceipt')}
-          title={t('uploadReceipt')}
+          title={t('helpReceipt')}
         >
           {uploading ? (
             <Loader2 className="h-4 w-4 animate-spin" />
@@ -472,7 +485,6 @@ export function PartsEditor({
   updatePart,
   partsSubtotal,
   currencyCode,
-  hasInventory,
   inventoryParts = [],
   onOpenInventory,
   onScanBarcode,
@@ -482,7 +494,6 @@ export function PartsEditor({
   const formatCurrency = useFormatCurrency()
   const t = useTranslations('service.parts')
   const modern = useModernWorkOrder()
-  const categoryListId = useId()
   const categories = useMemo(
     () =>
       [
@@ -586,7 +597,7 @@ export function PartsEditor({
   }, [defaultMarkupPercent, markupAppliesToInventory, setPartItems])
 
   const actions = (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap justify-end gap-1.5">
       <PartsHelp />
       {defaultMarkupPercent > 0 && partItems.length > 0 && (
         <IconActionButton
@@ -595,13 +606,14 @@ export function PartsEditor({
           onClick={applyMarkupToAll}
         />
       )}
-      {hasInventory && (
-        <IconActionButton label={t('fromInventory')} icon={Package} onClick={onOpenInventory} />
-      )}
+      <IconActionButton label={t('fromInventory')} icon={Package} onClick={onOpenInventory} />
       {onScanBarcode && (
         <IconActionButton label={t('scanBarcode')} icon={ScanBarcode} onClick={onScanBarcode} />
       )}
-      <IconActionButton data-add-row label={t('addPart')} icon={Plus} onClick={addPartAtStart} />
+      <Button data-add-row size="sm" className="h-8 gap-1 px-2.5" onClick={addPartAtStart}>
+        <Plus className="h-3.5 w-3.5" />
+        {t('newPart')}
+      </Button>
     </div>
   )
 
@@ -609,22 +621,6 @@ export function PartsEditor({
     <>
       {partItems.length > 0 && (
         <>
-          <datalist id={categoryListId}>
-            {categories.map((category) => (
-              <option key={category} value={category} />
-            ))}
-          </datalist>
-          <div className="hidden grid-cols-[24px_minmax(0,1fr)_minmax(0,2fr)_minmax(0,0.6fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_74px] gap-2 text-xs font-medium text-muted-foreground @2xl:grid">
-            <span className="w-6" />
-            <span>{t('partNumber')}</span>
-            <span>{t('name')}</span>
-            <span>{t('qty')}</span>
-            <span title={t('unitCostHint')}>{t('unitCost')}</span>
-            <span title={t('markupPercentHint')}>{t('markupPercent')}</span>
-            <span>{t('unitPrice')}</span>
-            <span>{t('total')}</span>
-            <span />
-          </div>
           {mounted ? (
             <DndContext
               sensors={sensors}
@@ -637,7 +633,7 @@ export function PartsEditor({
                     <SortablePartRow
                       key={keysRef.current[i]}
                       id={keysRef.current[i]}
-                      categoryListId={categoryListId}
+                      categories={categories}
                       part={part}
                       index={i}
                       updatePart={updatePart}
@@ -658,7 +654,7 @@ export function PartsEditor({
             <div className="space-y-2.5 @2xl:space-y-2">
               {partItems.map((part, i) => (
                 <SortablePartRow
-                  categoryListId={categoryListId}
+                  categories={categories}
                   key={keysRef.current[i]}
                   id={keysRef.current[i]}
                   part={part}
@@ -678,7 +674,7 @@ export function PartsEditor({
           )}
           <button
             type="button"
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-sky-500/30 py-2 text-xs font-medium text-muted-foreground transition-all hover:border-sky-500/60 hover:bg-sky-500/5 hover:text-sky-600 active:scale-[0.99]"
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-sky-500/40 bg-sky-500/5 py-2 text-xs font-medium text-sky-600 transition-all hover:border-sky-500/70 hover:bg-sky-500/10 hover:text-sky-700 active:scale-[0.99] dark:text-sky-400 dark:hover:text-sky-300"
             data-add-row
             onClick={addPartAtEnd}
           >
@@ -706,7 +702,7 @@ export function PartsEditor({
       {partItems.length === 0 && (
         <button
           type="button"
-          className="flex w-full items-center justify-center rounded-lg border border-dashed border-sky-500/30 py-3 text-muted-foreground transition-all hover:border-sky-500/60 hover:bg-sky-500/5 hover:text-sky-600 active:scale-95"
+          className="flex w-full items-center justify-center rounded-lg border border-dashed border-sky-500/40 bg-sky-500/5 py-3 text-sky-600 transition-all hover:border-sky-500/70 hover:bg-sky-500/10 hover:text-sky-700 active:scale-95 dark:text-sky-400 dark:hover:text-sky-300"
           data-add-row
           onClick={addPartAtEnd}
         >
@@ -722,8 +718,10 @@ export function PartsEditor({
       <AppCard
         icon={Package}
         title={t('title')}
+        description={t('description')}
         badge={partItems.length || undefined}
         action={actions}
+        actionClassName="w-full @2xl:w-auto"
         className="@container overflow-visible before:rounded-lg after:rounded-lg border-sky-500/20"
         contentClassName="space-y-2 px-3 sm:px-4"
       >
@@ -747,5 +745,13 @@ export function PartsEditor({
     </div>
   )
 }
+
+
+
+
+
+
+
+
 
 

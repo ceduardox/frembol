@@ -187,7 +187,11 @@
     "helpTotal": "Total: cantidad × precio unitario.",
     "helpReceipt": "Cámara: adjunta la foto o PDF del comprobante de compra.",
     "optional": "Opcional",
-    "available": "Disponibles: {quantity}"
+    "available": "Disponibles: {quantity}",
+    "description": "Gestiona los repuestos del trabajo",
+    "newPart": "Nueva",
+    "helpCategory": "Grupo para ordenar y encontrar la pieza. Podés buscar o crear una nueva.",
+    "helpDelete": "Elimina esta pieza de la orden. No borra el inventario."
   },
   "labor": {
     "title": "Mano de Obra",

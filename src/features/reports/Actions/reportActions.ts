@@ -185,8 +185,7 @@ export async function getRevenueReport(params: ReportRange) {
           totalLaborRevenue,
           totalExpenses,
           grossProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue,
-          netProfit:
-            totalPartsRevenue - totalPartsCost + totalLaborRevenue - totalExpenses,
+          netProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue - totalExpenses,
         },
       }
     },
@@ -1096,6 +1095,100 @@ export async function getTaxReport(params: ReportRange) {
         monthly: Object.entries(monthly).map(([month, data]) => ({ month, ...data })),
         byRate: byRate.list(),
         summary: { totalTaxCollected, totalTaxableAmount, totalInvoices },
+      }
+    },
+    { requiredPermissions: [{ action: PermissionAction.READ, subject: PermissionSubject.REPORTS }] }
+  )
+}
+
+/**
+ * One row per part line in the window, with its purchase/cost evidence.
+ * This is a job-cost ledger, not a second expense: the cost is already the
+ * material cost used for the job's utility. A receipt, when present, is the
+ * supplier invoice photographed at the desk.
+ */
+export async function getPartPurchasesReport(params: ReportRange) {
+  return withAuth(
+    async ({ organizationId }) => {
+      const { start, end } = await reportWindow(organizationId, params)
+
+      const parts = await db.servicePart.findMany({
+        where: {
+          serviceRecord: {
+            organizationId,
+            startDateTime: { gte: start, lt: end },
+            ...statusScope(params.completedOnly),
+          },
+        },
+        select: {
+          id: true,
+          name: true,
+          partNumber: true,
+          category: true,
+          quantity: true,
+          unit: true,
+          unitCost: true,
+          receiptUrl: true,
+          inventoryPartId: true,
+          serviceRecord: {
+            select: {
+              id: true,
+              invoiceNumber: true,
+              serviceDate: true,
+              startDateTime: true,
+              customer: { select: { name: true, company: true } },
+              vehicle: {
+                select: {
+                  year: true,
+                  make: true,
+                  model: true,
+                  licensePlate: true,
+                  customer: { select: { name: true, company: true } },
+                },
+              },
+            },
+          },
+        },
+      })
+
+      const rows = parts
+        .map((part) => {
+          const record = part.serviceRecord
+          const when = record.startDateTime ?? record.serviceDate
+          const customer = record.customer ?? record.vehicle?.customer ?? null
+          const vehicleLabel = record.vehicle
+            ? `${record.vehicle.year} ${record.vehicle.make} ${record.vehicle.model}`
+            : ''
+          return {
+            id: part.id,
+            date: when.toISOString(),
+            orderNumber: record.invoiceNumber || record.id.slice(-8).toUpperCase(),
+            customer: customer?.name ?? '',
+            company: customer?.company ?? null,
+            vehicle: vehicleLabel,
+            plate: vehicleLabel ? (record.vehicle?.licensePlate ?? null) : null,
+            partName: part.name,
+            partNumber: part.partNumber,
+            category: part.category,
+            quantity: part.quantity,
+            unit: part.unit,
+            unitCost: part.unitCost,
+            totalCost: part.unitCost * part.quantity,
+            receiptUrl: part.receiptUrl,
+            source: part.inventoryPartId ? ('inventory' as const) : ('external' as const),
+          }
+        })
+        .sort((a, b) => b.date.localeCompare(a.date))
+
+      return {
+        rows,
+        totals: {
+          lines: rows.length,
+          units: rows.reduce((sum, row) => sum + row.quantity, 0),
+          cost: rows.reduce((sum, row) => sum + row.totalCost, 0),
+          withReceipt: rows.filter((row) => Boolean(row.receiptUrl)).length,
+          withoutReceipt: rows.filter((row) => !row.receiptUrl).length,
+        },
       }
     },
     { requiredPermissions: [{ action: PermissionAction.READ, subject: PermissionSubject.REPORTS }] }

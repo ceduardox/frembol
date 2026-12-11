@@ -187,7 +187,11 @@
     "helpTotal": "Total: quantity × unit price.",
     "helpReceipt": "Camera: attach a photo or PDF of the purchase receipt.",
     "optional": "Optional",
-    "available": "Available: {quantity}"
+    "available": "Available: {quantity}",
+    "description": "Manage the job parts",
+    "newPart": "New",
+    "helpCategory": "Group used to sort and find the part. Search or create a new one.",
+    "helpDelete": "Removes this part from the job. It does not delete it from inventory."
   },
   "labor": {
     "title": "Arbeit",

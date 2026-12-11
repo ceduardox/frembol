@@ -1,0 +1,194 @@
+import ExcelJS from 'exceljs'
+import { NextResponse } from 'next/server'
+import { getTranslations } from 'next-intl/server'
+import { getAuthContext } from '@/lib/get-auth-context'
+import { resolveWorkshopLocale } from '@/i18n/locale-from-request'
+import { getDailyProfitReport, getJobProfitReport } from '@/features/salaries/Actions/profitActions'
+import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
+
+export async function GET(request: Request) {
+  const ctx = await getAuthContext()
+  if (!ctx || !ctx.isAdmin) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const url = new URL(request.url)
+  const requestedFrom = url.searchParams.get('from') ?? ''
+  const requestedTo = url.searchParams.get('to') ?? ''
+  const from = isValidIsoDate(requestedFrom) ? requestedFrom : addDaysIso(todayIso(), -30)
+  const to = isValidIsoDate(requestedTo) ? requestedTo : todayIso()
+  if (from > to) {
+    return NextResponse.json({ error: 'Invalid date range' }, { status: 400 })
+  }
+
+  const result = await getDailyProfitReport({ startDate: from, endDate: to })
+  if (!result.success || !result.data) {
+    return NextResponse.json({ error: result.error || 'Report unavailable' }, { status: 400 })
+  }
+
+  const locale = await resolveWorkshopLocale()
+  const t = await getTranslations({ locale, namespace: 'common.salaries' })
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'Frembol'
+  workbook.created = new Date()
+
+  const summary = workbook.addWorksheet(t('dailyProfit'))
+  summary.columns = [
+    { header: t('date'), key: 'date', width: 14 },
+    { header: t('jobs'), key: 'jobs', width: 10 },
+    { header: t('cobro'), key: 'revenue', width: 16 },
+    { header: t('materials'), key: 'materials', width: 16 },
+    { header: t('salaries'), key: 'salaries', width: 16 },
+    { header: t('utility'), key: 'utility', width: 16 },
+  ]
+  summary.getRow(1).font = { bold: true }
+
+  for (const day of result.data.days) {
+    summary.addRow({
+      date: day.date,
+      jobs: day.jobs.length,
+      revenue: day.revenue,
+      materials: day.partsCost,
+      salaries: day.salaryCost,
+      utility: day.utility,
+    })
+  }
+  summary.addRow({
+    date: t('totals'),
+    revenue: result.data.totals.revenue,
+    materials: result.data.totals.partsCost,
+    salaries: result.data.totals.salaryCost,
+    utility: result.data.totals.utility,
+  })
+  const totalRow = summary.lastRow
+  if (totalRow) totalRow.font = { bold: true }
+  for (const column of ['C', 'D', 'E', 'F']) {
+    summary.getColumn(column).numFmt = '#,##0.00'
+  }
+
+  const jobsResult = await getJobProfitReport({ startDate: from, endDate: to })
+  const orders = workbook.addWorksheet(t('ordersTitle'))
+  orders.columns = [
+    { header: t('date'), key: 'date', width: 14 },
+    { header: t('orderNumber'), key: 'order', width: 18 },
+    { header: t('customer'), key: 'customer', width: 26 },
+    { header: t('vehicle'), key: 'vehicle', width: 28 },
+    { header: t('detail'), key: 'detail', width: 30 },
+    { header: t('materialsDetail'), key: 'materials', width: 44 },
+    { header: t('pu'), key: 'pu', width: 14 },
+    { header: t('pm'), key: 'materialsCost', width: 14 },
+    { header: t('workAmount'), key: 'workAmount', width: 16 },
+    { header: t('paid'), key: 'paid', width: 14 },
+    { header: t('credit'), key: 'credit', width: 14 },
+    { header: t('utility'), key: 'utility', width: 16 },
+    { header: t('receivedBy'), key: 'receivedBy', width: 20 },
+  ]
+  orders.getRow(1).font = { bold: true }
+  if (jobsResult.success && jobsResult.data) {
+    for (const job of jobsResult.data.rows) {
+      orders.addRow({
+        date: job.date,
+        order: job.orderNumber,
+        customer: job.customer,
+        vehicle: job.vehicle,
+        detail: job.title,
+        materials: job.parts
+          .map(
+            (part) =>
+              `${part.name} ×${part.quantity} (${part.unitCost.toFixed(2)} c/u = ${(part.unitCost * part.quantity).toFixed(2)})`
+          )
+          .join('; '),
+        pu: job.labor.length ? job.labor.map((line) => line.rate.toFixed(2)).join(' / ') : '—',
+        materialsCost: job.partsCost,
+        workAmount: job.workAmount,
+        paid: job.paid,
+        credit: job.credit,
+        utility: job.utility,
+        receivedBy: job.receivedBy || '—',
+      })
+    }
+  }
+  for (const column of ['H', 'I', 'J', 'K', 'L']) {
+    orders.getColumn(column).numFmt = '#,##0.00'
+  }
+
+  const jobs = workbook.addWorksheet(t('jobs'))
+  jobs.columns = [
+    { header: t('date'), key: 'date', width: 14 },
+    { header: 'O.T.', key: 'order', width: 18 },
+    { header: t('customer'), key: 'customer', width: 26 },
+    { header: t('vehicle'), key: 'vehicle', width: 28 },
+    { header: t('materialsDetail'), key: 'materialsUsed', width: 36 },
+    { header: t('workAmount'), key: 'revenue', width: 16 },
+    { header: t('pm'), key: 'materials', width: 16 },
+    { header: t('utility'), key: 'utility', width: 16 },
+  ]
+  jobs.getRow(1).font = { bold: true }
+  for (const day of result.data.days) {
+    for (const job of day.jobs) {
+      jobs.addRow({
+        date: day.date,
+        order: job.orderNumber,
+        customer: job.customer,
+        vehicle: job.vehicle,
+        materialsUsed: job.materials,
+        revenue: job.revenue,
+        materials: job.partsCost,
+        utility: Math.round((job.revenue - job.partsCost) * 100) / 100,
+      })
+    }
+  }
+  for (const column of ['F', 'G', 'H']) jobs.getColumn(column).numFmt = '#,##0.00'
+
+  const workers = workbook.addWorksheet(t('salaries'))
+  workers.columns = [
+    { header: t('date'), key: 'date', width: 14 },
+    { header: t('employee'), key: 'name', width: 28 },
+    { header: t('dailyCost'), key: 'dailyCost', width: 16 },
+  ]
+  workers.getRow(1).font = { bold: true }
+  for (const day of result.data.days) {
+    for (const worker of day.workers) {
+      workers.addRow({ date: day.date, name: worker.name, dailyCost: worker.dailyCost })
+    }
+  }
+  workers.getColumn('C').numFmt = '#,##0.00'
+
+  const materials = workbook.addWorksheet(t('materialsDetail'))
+  materials.columns = [
+    { header: t('date'), key: 'date', width: 14 },
+    { header: t('orderNumber'), key: 'order', width: 18 },
+    { header: t('customer'), key: 'customer', width: 26 },
+    { header: t('materialsDetail'), key: 'name', width: 32 },
+    { header: t('quantity'), key: 'quantity', width: 10 },
+    { header: t('unitCost'), key: 'unitCost', width: 16 },
+    { header: t('totalCost'), key: 'totalCost', width: 16 },
+  ]
+  materials.getRow(1).font = { bold: true }
+  for (const day of result.data.days) {
+    for (const job of day.jobs) {
+      for (const part of job.parts) {
+        materials.addRow({
+          date: day.date,
+          order: job.orderNumber,
+          customer: job.customer,
+          name: part.name,
+          quantity: part.quantity,
+          unitCost: part.unitCost,
+          totalCost: part.unitCost * part.quantity,
+        })
+      }
+    }
+  }
+  for (const column of ['F', 'G']) materials.getColumn(column).numFmt = '#,##0.00'
+
+  const buffer = await workbook.xlsx.writeBuffer()
+  return new NextResponse(buffer, {
+    headers: {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="rentabilidad-${from}-${to}.xlsx"`,
+      'Cache-Control': 'no-store, max-age=0, must-revalidate',
+    },
+  })
+}
+

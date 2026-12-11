@@ -132,7 +132,19 @@
     "addPart": "Añadir pieza",
     "sectionDetails": "Datos de la pieza",
     "sectionStock": "Inventario y precios",
-    "sectionSupplier": "Proveedor"
+    "sectionSupplier": "Proveedor",
+    "help": {
+      "partNumber": "Código interno de la pieza.",
+      "barcode": "Código que se escanea en la caja o etiqueta.",
+      "name": "Nombre de la pieza que verá el taller.",
+      "category": "Grupo para ordenar y buscar la pieza.",
+      "location": "Estante, caja o lugar físico donde está.",
+      "quantity": "Unidades disponibles ahora. Es el stock real.",
+      "unit": "Forma de medir: unidades, litros, kilos, juego, etc.",
+      "minQty": "Nivel mínimo para avisar que hay que reponer.",
+      "unitCost": "Lo que pagás al proveedor por una unidad. Interno.",
+      "sellPrice": "Lo que cobrás al cliente por una unidad."
+    }
   },
   "openMenu": "Abrir menú",
   "history": {

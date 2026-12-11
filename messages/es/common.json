@@ -271,6 +271,14 @@
     "paymentsDetail": "Pagos",
     "inventoryOrigin": "Inventario",
     "externalOrigin": "Compra externa",
-    "severalLabor": "Varias"
+    "severalLabor": "Varias",
+    "customer": "Cliente",
+    "vehicle": "Vehículo",
+    "orderNumber": "O.T.",
+    "detail": "Detalle",
+    "quantity": "Cantidad",
+    "unitCost": "Costo unitario",
+    "totalCost": "Costo total",
+    "ordersTitle": "Órdenes de trabajo"
   }
 }

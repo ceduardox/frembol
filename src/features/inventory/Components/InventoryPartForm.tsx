@@ -32,6 +32,7 @@ import {
   ExternalLink,
   History,
   ImageIcon,
+  Info,
   Loader2,
   Plus,
   Sparkles,
@@ -92,6 +93,25 @@ interface InventoryPartFormProps {
   }
 }
 
+function FieldInfo({ text, label }: { text: string; label: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground inline-flex h-4 w-4 items-center justify-center rounded-full align-middle"
+          aria-label={label}
+          title={label}
+        >
+          <Info className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 p-3 text-xs">
+        {text}
+      </PopoverContent>
+    </Popover>
+  )
+}
 export function InventoryPartForm({
   open,
   onOpenChange,
@@ -620,7 +640,7 @@ export function InventoryPartForm({
             <div className="flex-1 space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="partNumber">{t('form.partNumber')}</Label>
+                  <Label htmlFor="partNumber" className="flex items-center gap-1">{t('form.partNumber')}<FieldInfo text={t('form.help.partNumber')} label={t('form.partNumber')} /></Label>
                   <Input
                     id="partNumber"
                     name="partNumber"
@@ -629,7 +649,7 @@ export function InventoryPartForm({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="barcode">{t('form.barcode')}</Label>
+                  <Label htmlFor="barcode" className="flex items-center gap-1">{t('form.barcode')}<FieldInfo text={t('form.help.barcode')} label={t('form.barcode')} /></Label>
                   <Input
                     id="barcode"
                     name="barcode"
@@ -638,8 +658,9 @@ export function InventoryPartForm({
                   />
                 </div>
                 <div className="order-first space-y-2 sm:col-span-2">
-                  <Label htmlFor="name">
+                  <Label htmlFor="name" className="flex items-center gap-1">
                     {t('form.nameLabel')} <span className="text-destructive">*</span>
+                    <FieldInfo text={t('form.help.name')} label={t('form.nameLabel')} />
                   </Label>
                   <Input
                     id="name"
@@ -653,7 +674,10 @@ export function InventoryPartForm({
 
               <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div className="space-y-2">
-                  <Label>{t('form.category')}</Label>
+                  <Label className="flex items-center gap-1">
+                    {t('form.category')}
+                    <FieldInfo text={t('form.help.category')} label={t('form.category')} />
+                  </Label>
                   <Popover open={categoryOpen} onOpenChange={setCategoryOpen} modal>
                     <PopoverTrigger asChild>
                       <Button
@@ -743,7 +767,7 @@ export function InventoryPartForm({
                   </Popover>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="location">{t('form.location')}</Label>
+                  <Label htmlFor="location" className="flex items-center gap-1">{t('form.location')}<FieldInfo text={t('form.help.location')} label={t('form.location')} /></Label>
                   <Input
                     id="location"
                     name="location"
@@ -757,7 +781,7 @@ export function InventoryPartForm({
                 <h4 className="text-sm font-semibold">{t('form.sectionStock')}</h4>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="quantity">{t('form.quantity')}</Label>
+                    <Label htmlFor="quantity" className="flex items-center gap-1">{t('form.quantity')}<FieldInfo text={t('form.help.quantity')} label={t('form.quantity')} /></Label>
                   <Input
                     id="quantity"
                     name="quantity"
@@ -768,11 +792,11 @@ export function InventoryPartForm({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="unit">{t('form.unit')}</Label>
+                  <Label htmlFor="unit" className="flex items-center gap-1">{t('form.unit')}<FieldInfo text={t('form.help.unit')} label={t('form.unit')} /></Label>
                   <UnitCombobox id="unit" value={unit} onChange={setUnit} unitSystem={unitSystem} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="minQuantity">{t('form.minQty')}</Label>
+                  <Label htmlFor="minQuantity" className="flex items-center gap-1">{t('form.minQty')}<FieldInfo text={t('form.help.minQty')} label={t('form.minQty')} /></Label>
                   <Input
                     id="minQuantity"
                     name="minQuantity"
@@ -783,7 +807,7 @@ export function InventoryPartForm({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="unitCost">{t('form.unitCost')}</Label>
+                  <Label htmlFor="unitCost" className="flex items-center gap-1">{t('form.unitCost')}<FieldInfo text={t('form.help.unitCost')} label={t('form.unitCost')} /></Label>
                   <Input
                     id="unitCost"
                     name="unitCost"
@@ -807,7 +831,7 @@ export function InventoryPartForm({
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="sellPrice">{t('form.sellPrice')}</Label>
+                  <Label htmlFor="sellPrice" className="flex items-center gap-1">{t('form.sellPrice')}<FieldInfo text={t('form.help.sellPrice')} label={t('form.sellPrice')} /></Label>
                   <Input
                     id="sellPrice"
                     name="sellPrice"
@@ -897,3 +921,5 @@ export function InventoryPartForm({
     </Dialog>
   )
 }
+
+

@@ -16,6 +16,13 @@ const rangeSchema = z.object({
   endDate: z.string().refine(isValidIsoDate, 'Invalid end date'),
 })
 
+export interface DailyProfitPart {
+  name: string
+  quantity: number
+  unitCost: number
+  total: number
+}
+
 export interface DailyProfitJob {
   id: string
   orderNumber: string
@@ -24,6 +31,8 @@ export interface DailyProfitJob {
   vehicle: string
   revenue: number
   partsCost: number
+  materials: string
+  parts: DailyProfitPart[]
 }
 
 export interface DailyProfitWorker {
@@ -84,7 +93,7 @@ export async function getDailyProfitReport(input: unknown) {
             customer: { select: { name: true } },
           },
         },
-        partItems: { select: { total: true, unitCost: true, quantity: true } },
+        partItems: { select: { name: true, total: true, unitCost: true, quantity: true } },
         laborItems: { select: { total: true } },
       },
       orderBy: [{ startDateTime: 'asc' }, { serviceDate: 'asc' }],
@@ -144,6 +153,15 @@ export async function getDailyProfitReport(input: unknown) {
           : '',
         revenue: round(revenue),
         partsCost: round(partsCost),
+        materials: record.partItems
+          .map((part) => `${part.name} ×${part.quantity}`)
+          .join(', '),
+        parts: record.partItems.map((part) => ({
+          name: part.name,
+          quantity: part.quantity,
+          unitCost: round(part.unitCost),
+          total: round(part.unitCost * part.quantity),
+        })),
       })
     }
 

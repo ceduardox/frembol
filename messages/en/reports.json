@@ -15,7 +15,8 @@
     "vehicles": "Vehicles",
     "techniciansOverview": "Overview",
     "clockedTime": "Clocked time",
-    "profit": "Profitability"
+    "profit": "Profitability",
+    "purchases": "Purchases"
   },
   "dateRange": {
     "to": "to",
@@ -455,5 +456,43 @@
     "nextPage": "Next page"
   },
   "completedOnly": "Completed only",
-  "completedOnlyHint": "Show only work orders marked completed. Remembered for next time."
+  "completedOnlyHint": "Show only work orders marked completed. Remembered for next time.",
+  "purchases": {
+    "title": "Parts purchases",
+    "description": "Parts used on jobs with their cost and purchase receipt.",
+    "summary": {
+      "lines": "Lines",
+      "withReceipt": "With receipt",
+      "units": "Units",
+      "cost": "Total cost"
+    },
+    "searchPlaceholder": "Search order, customer, vehicle or part",
+    "filters": {
+      "all": "All",
+      "withReceipt": "With receipt",
+      "withoutReceipt": "Without receipt"
+    },
+    "filteredTotal": "Filtered total: {total}",
+    "empty": "No purchases in this period",
+    "emptyHint": "Parts added to work orders will appear here.",
+    "tableHeaders": {
+      "date": "Date",
+      "order": "Order",
+      "customer": "Customer",
+      "vehicle": "Vehicle",
+      "part": "Part",
+      "quantity": "Qty",
+      "unitCost": "Unit cost",
+      "totalCost": "Total",
+      "receipt": "Receipt",
+      "source": "Source"
+    },
+    "noReceipt": "No receipt",
+    "viewReceipt": "View",
+    "sources": {
+      "inventory": "Inventory",
+      "external": "External"
+    },
+    "yes": "Yes"
+  }
 }

@@ -15,7 +15,8 @@
     "vehicles": "Vehículos",
     "techniciansOverview": "Resumen",
     "clockedTime": "Tiempo registrado",
-    "profit": "Rentabilidad"
+    "profit": "Rentabilidad",
+    "purchases": "Compras"
   },
   "dateRange": {
     "to": "a",
@@ -455,5 +456,43 @@
     "nextPage": "Página siguiente"
   },
   "completedOnly": "Solo completadas",
-  "completedOnlyHint": "Muestra solo las órdenes de trabajo marcadas como completadas. Se recuerda para la próxima vez."
+  "completedOnlyHint": "Muestra solo las órdenes de trabajo marcadas como completadas. Se recuerda para la próxima vez.",
+  "purchases": {
+    "title": "Compras de repuestos",
+    "description": "Piezas usadas en las órdenes con su costo y comprobante de compra.",
+    "summary": {
+      "lines": "Líneas",
+      "withReceipt": "Con comprobante",
+      "units": "Unidades",
+      "cost": "Costo total"
+    },
+    "searchPlaceholder": "Buscar O.T., cliente, vehículo o pieza",
+    "filters": {
+      "all": "Todas",
+      "withReceipt": "Con comprobante",
+      "withoutReceipt": "Sin comprobante"
+    },
+    "filteredTotal": "Total filtrado: {total}",
+    "empty": "No hay compras en este período",
+    "emptyHint": "Las piezas cargadas en las órdenes aparecerán acá.",
+    "tableHeaders": {
+      "date": "Fecha",
+      "order": "O.T.",
+      "customer": "Cliente",
+      "vehicle": "Vehículo",
+      "part": "Pieza",
+      "quantity": "Cant.",
+      "unitCost": "Costo unit.",
+      "totalCost": "Total",
+      "receipt": "Comprobante",
+      "source": "Origen"
+    },
+    "noReceipt": "Sin comprobante",
+    "viewReceipt": "Ver",
+    "sources": {
+      "inventory": "Inventario",
+      "external": "Externo"
+    },
+    "yes": "S?"
+  }
 }

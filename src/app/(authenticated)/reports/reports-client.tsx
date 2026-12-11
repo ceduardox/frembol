@@ -61,6 +61,7 @@ import {
   Timer,
   Gauge,
   CheckCircle2,
+  ShoppingCart,
 } from 'lucide-react'
 import {
   getRevenueReport,
@@ -75,6 +76,7 @@ import {
   getPastDueInvoicesReport,
   getVehicleReport,
   getTechnicianTimeReport,
+  getPartPurchasesReport,
 } from '@/features/reports/Actions/reportActions'
 import { useFormatCurrency } from '@/components/currency-settings-context'
 import type {
@@ -90,6 +92,7 @@ import type {
   PastDueInvoicesReport,
   VehicleReportData,
   TechnicianTimeReport,
+  PartPurchasesReport,
 } from '@/features/reports/Schema/reportTypes'
 import { RevenueBarChart, RevenueTypeDonut } from '@/features/reports/Components/RevenueCharts'
 import { ServiceStatusChart, ServiceTypeDonut } from '@/features/reports/Components/ServiceCharts'
@@ -121,9 +124,11 @@ import {
   exportPastDueInvoicesCsv,
   exportVehicleReportCsv,
   exportTechnicianTimeCsv,
+  exportPurchasesCsv,
 } from '@/features/reports/Components/csv-export'
 import { ReportPDF } from '@/features/reports/Components/ReportPDF'
 import { ReportsProfitTab } from '@/features/reports/Components/ReportsProfitTab'
+import { ReportsPurchasesTab } from '@/features/reports/Components/ReportsPurchasesTab'
 import { pdf } from '@react-pdf/renderer'
 
 type ReportTab =
@@ -137,6 +142,7 @@ type ReportTab =
   | 'retention'
   | 'vehicles'
   | 'profit'
+  | 'purchases'
 type FinancialSubTab = 'revenue' | 'past-due-invoices' | 'tax'
 type TechnicianSubTab = 'overview' | 'clocked-time'
 type PastDueSortKey = 'customerName' | 'amountDue' | 'daysPastDue'
@@ -161,6 +167,7 @@ const VALID_TABS: ReportTab[] = [
   'retention',
   'vehicles',
   'profit',
+  'purchases',
 ]
 const VALID_SUB_TABS: FinancialSubTab[] = ['revenue', 'past-due-invoices', 'tax']
 const VALID_TECH_SUB_TABS: TechnicianSubTab[] = ['overview', 'clocked-time']
@@ -237,6 +244,7 @@ export default function ReportsClient({
   const [inventoryData, setInventoryData] = useState<InventoryReport | null>(null)
   const [technicianData, setTechnicianData] = useState<TechnicianReport | null>(null)
   const [partsData, setPartsData] = useState<PartsUsageReport | null>(null)
+  const [purchasesData, setPurchasesData] = useState<PartPurchasesReport | null>(null)
   const [jobAnalyticsData, setJobAnalyticsData] = useState<JobAnalyticsReport | null>(null)
   const [retentionData, setRetentionData] = useState<CustomerRetentionReport | null>(null)
   const [taxData, setTaxData] = useState<TaxReport | null>(null)
@@ -309,6 +317,11 @@ export default function ReportsClient({
           case 'parts': {
             const result = await getPartsUsageReport(dateParams)
             if (result.success && result.data) setPartsData(result.data)
+            break
+          }
+          case 'purchases': {
+            const result = await getPartPurchasesReport(dateParams)
+            if (result.success && result.data) setPurchasesData(result.data)
             break
           }
           case 'job-analytics': {
@@ -385,6 +398,7 @@ export default function ReportsClient({
         inventory: inventoryData,
         technicians: technicianData,
         parts: partsData,
+        purchases: purchasesData,
         'job-analytics': jobAnalyticsData,
         retention: retentionData,
         vehicles: vehicleData,
@@ -542,6 +556,29 @@ export default function ReportsClient({
               h('netProfit'),
             ])
           break
+        case 'purchases':
+          if (purchasesData)
+            exportPurchasesCsv(
+              purchasesData,
+              currencyCode,
+              [
+                t('purchases.tableHeaders.date'),
+                t('purchases.tableHeaders.order'),
+                t('purchases.tableHeaders.customer'),
+                t('purchases.tableHeaders.vehicle'),
+                t('purchases.tableHeaders.part'),
+                t('purchases.tableHeaders.quantity'),
+                t('purchases.tableHeaders.unitCost'),
+                t('purchases.tableHeaders.totalCost'),
+                t('purchases.tableHeaders.receipt'),
+                t('purchases.tableHeaders.source'),
+              ],
+              {
+                inventory: t('purchases.sources.inventory'),
+                external: t('purchases.sources.external'),
+              }
+            )
+          break
         case 'job-analytics':
           if (jobAnalyticsData)
             exportJobAnalyticsCsv(jobAnalyticsData, currencyCode, [
@@ -585,6 +622,22 @@ export default function ReportsClient({
       const from = dateRange.from ? format(dateRange.from, 'LLL dd, y') : ''
       const to = dateRange.to ? format(dateRange.to, 'LLL dd, y') : ''
       const dateRangeStr = from && to ? `${from} – ${to}` : from || to
+
+      if (activeTab === 'purchases') {
+        const params = new URLSearchParams()
+        if (dateRange.from) params.set('from', format(dateRange.from, 'yyyy-MM-dd'))
+        if (dateRange.to) params.set('to', format(dateRange.to, 'yyyy-MM-dd'))
+        const response = await fetch(`/api/protected/reports/purchases-pdf?${params.toString()}`)
+        if (!response.ok) throw new Error('Failed to generate purchases PDF')
+        const blob = await response.blob()
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `compras-${format(new Date(), 'yyyy-MM-dd')}.pdf`
+        a.click()
+        URL.revokeObjectURL(url)
+        return
+      }
 
       const labels: Record<string, string> = {
         reportTitle: t('pdf.reportTitle'),
@@ -767,6 +820,7 @@ export default function ReportsClient({
       inventory: inventoryData,
       technicians: technicianSubTab === 'clocked-time' ? technicianTimeData : technicianData,
       parts: partsData,
+      purchases: purchasesData,
       'job-analytics': jobAnalyticsData,
       retention: retentionData,
       vehicles: vehicleData,
@@ -906,6 +960,10 @@ export default function ReportsClient({
           <TabsTrigger value="parts" className="gap-1.5">
             <Cog className="h-4 w-4" />
             {t('tabs.parts')}
+          </TabsTrigger>
+          <TabsTrigger value="purchases" className="gap-1.5">
+            <ShoppingCart className="h-4 w-4" />
+            {t('tabs.purchases')}
           </TabsTrigger>
           <TabsTrigger value="job-analytics" className="gap-1.5">
             <CalendarDays className="h-4 w-4" />
@@ -1472,7 +1530,9 @@ export default function ReportsClient({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="all">{t('pastDueInvoices.allPastDue')}</SelectItem>
-                            <SelectItem value="upcoming">{t('pastDueInvoices.upcoming')}</SelectItem>
+                            <SelectItem value="upcoming">
+                              {t('pastDueInvoices.upcoming')}
+                            </SelectItem>
                             <SelectItem value="overdue">{t('pastDueInvoices.overdue')}</SelectItem>
                             <SelectItem value="no-date">{t('pastDueInvoices.noDate')}</SelectItem>
                           </SelectContent>
@@ -2343,6 +2403,14 @@ export default function ReportsClient({
         {!loading && !partsData && <EmptyState message={t('empty')} />}
       </TabsContent>
 
+      {/* Purchases Tab */}
+      <TabsContent value="purchases">
+        {!loading && purchasesData && (
+          <ReportsPurchasesTab data={purchasesData} currencyCode={currencyCode} />
+        )}
+        {!loading && !purchasesData && <EmptyState message={t('empty')} />}
+      </TabsContent>
+
       {/* Job Analytics Tab */}
       <TabsContent value="job-analytics">
         {!loading && jobAnalyticsData && (
@@ -2838,4 +2906,3 @@ function EmptyState({ message }: { message: string }) {
     </Card>
   )
 }
-

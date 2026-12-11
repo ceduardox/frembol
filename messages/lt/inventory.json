@@ -132,7 +132,19 @@
     "addPart": "Pridėti dalį",
     "sectionDetails": "Part details",
     "sectionStock": "Stock & pricing",
-    "sectionSupplier": "Supplier"
+    "sectionSupplier": "Supplier",
+    "help": {
+      "partNumber": "Internal part code.",
+      "barcode": "Code scanned from the box or label.",
+      "name": "Name of the part shown to the workshop.",
+      "category": "Group used to sort and find the part.",
+      "location": "Shelf, box or physical place where it is stored.",
+      "quantity": "Units available now. This is the real stock.",
+      "unit": "Unit of measure: units, litres, kilos, set, etc.",
+      "minQty": "Minimum level that warns you to restock.",
+      "unitCost": "What you pay the supplier per unit. Internal.",
+      "sellPrice": "What you charge the customer per unit."
+    }
   },
   "openMenu": "Atidaryti meniu",
   "history": {

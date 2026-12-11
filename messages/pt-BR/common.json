@@ -271,6 +271,14 @@
     "paymentsDetail": "Payments",
     "inventoryOrigin": "Inventory",
     "externalOrigin": "External purchase",
-    "severalLabor": "Several"
+    "severalLabor": "Several",
+    "customer": "Customer",
+    "vehicle": "Vehicle",
+    "orderNumber": "Order No.",
+    "detail": "Detail",
+    "quantity": "Quantity",
+    "unitCost": "Unit cost",
+    "totalCost": "Total cost",
+    "ordersTitle": "Work orders"
   }
 }

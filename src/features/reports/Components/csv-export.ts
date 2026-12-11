@@ -11,6 +11,7 @@ import type {
   TaxReport,
   PastDueInvoicesReport,
   VehicleReportData,
+  PartPurchasesReport,
 } from '../Schema/reportTypes'
 import { formatCurrency } from '@/lib/format'
 
@@ -373,5 +374,54 @@ export function exportTechnicianTimeCsv(
     'billed',
     'efficiency',
     'jobs',
+  ])
+}
+
+export function exportPurchasesCsv(
+  data: PartPurchasesReport,
+  currencyCode: string,
+  headers: [string, string, string, string, string, string, string, string, string, string] = [
+    'Date',
+    'O.T.',
+    'Customer',
+    'Vehicle',
+    'Part',
+    'Quantity',
+    'Unit Cost',
+    'Total Cost',
+    'Receipt',
+    'Source',
+  ],
+  sourceLabels: Record<'inventory' | 'external', string> = {
+    inventory: 'Inventory',
+    external: 'External',
+  }
+) {
+  const fmt = (n: number) => formatCurrency(n, currencyCode)
+  const rows = data.rows.map((row) => ({
+    date: row.date.slice(0, 10),
+    orderNumber: row.orderNumber,
+    customer: row.customer,
+    vehicle: row.vehicle,
+    partName: row.partName,
+    partNumber: row.partNumber ?? '',
+    category: row.category ?? '',
+    quantity: row.quantity,
+    unitCost: fmt(row.unitCost),
+    totalCost: fmt(row.totalCost),
+    receiptUrl: row.receiptUrl ?? '',
+    source: sourceLabels[row.source],
+  }))
+  downloadCsv('purchases-report.csv', headers, rows, [
+    'date',
+    'orderNumber',
+    'customer',
+    'vehicle',
+    'partName',
+    'quantity',
+    'unitCost',
+    'totalCost',
+    'receiptUrl',
+    'source',
   ])
 }

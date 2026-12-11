@@ -303,3 +303,33 @@ export interface VehicleReportData {
   topParts: VehiclePartUsage[]
   serviceHistory: VehicleServiceHistoryItem[]
 }
+
+export interface PartPurchaseRow {
+  id: string
+  date: string
+  orderNumber: string
+  customer: string
+  company: string | null
+  vehicle: string
+  plate: string | null
+  partName: string
+  partNumber: string | null
+  category: string | null
+  quantity: number
+  unit: string | null
+  unitCost: number
+  totalCost: number
+  receiptUrl: string | null
+  source: 'inventory' | 'external'
+}
+
+export interface PartPurchasesReport {
+  rows: PartPurchaseRow[]
+  totals: {
+    lines: number
+    units: number
+    cost: number
+    withReceipt: number
+    withoutReceipt: number
+  }
+}
