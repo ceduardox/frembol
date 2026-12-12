@@ -1,4 +1,5 @@
 import { getExpenses } from '@/features/expenses/Actions/expenseActions'
+import { PageHeader } from '@/components/page-header'
 import { ExpensesClient } from './expenses-client'
 
 export default async function ExpensesPage() {
@@ -10,5 +11,14 @@ export default async function ExpensesPage() {
   const result = await getExpenses({ from, to })
   const data = result.success && result.data ? result.data : { expenses: [], total: 0 }
 
-  return <ExpensesClient initialData={data} initialFrom={from} initialTo={to} />
+  return (
+    <>
+      <PageHeader />
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <ExpensesClient initialData={data} initialFrom={from} initialTo={to} />
+      </div>
+    </>
+  )
 }
+
+

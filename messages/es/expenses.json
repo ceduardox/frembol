@@ -29,5 +29,33 @@
     "supplies": "Insumos",
     "salary": "Sueldos",
     "other": "Otros"
-  }
+  },
+  "categorySearch": "Buscar o crear categoría...",
+  "categoryCreate": "Crear categoría “{name}”",
+  "categoryNone": "No hay categorías.",
+  "receipt": "Comprobante",
+  "uploadFile": "Subir archivo",
+  "takePhoto": "Tomar foto",
+  "viewReceipt": "Ver comprobante",
+  "removeReceipt": "Quitar",
+  "receiptHint": "Foto o PDF del comprobante de compra o pago.",
+  "receiptUploadFailed": "No se pudo subir el comprobante",
+  "paymentMethods": {
+    "cash": "Efectivo",
+    "transfer": "Transferencia",
+    "card": "Tarjeta",
+    "qr": "QR",
+    "other": "Otro"
+  },
+  "paymentMethodSearch": "Buscar o crear forma de pago...",
+  "paymentMethodCreate": "Crear forma de pago “{name}”",
+  "paymentMethodNone": "No hay formas de pago.",
+  "listView": "Lista",
+  "calendarView": "Calendario",
+  "calendarDescription": "Gastos por d?a en el calendario.",
+  "monthTotal": "Total del mes",
+  "previousMonth": "Mes anterior",
+  "nextMonth": "Mes siguiente",
+  "dayExpenses": "Gastos del {date}",
+  "noExpensesDay": "No hay gastos este d?a."
 }

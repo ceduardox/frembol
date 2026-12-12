@@ -73,7 +73,12 @@
     "delete": "Slett",
     "deletedSuccess": "Organisasjonen ble slettet",
     "failedDelete": "Kunne ikke slette organisasjon",
-    "deleteOrganization": "Slett organisasjon"
+    "deleteOrganization": "Slett organisasjon",
+    "editOrganization": "Edit name",
+    "editNameTitle": "Edit organization name",
+    "editNameDescription": "Only the visible name changes. Members, settings, documents and subscription stay as they are.",
+    "updatedSuccess": "Name updated successfully",
+    "failedUpdate": "Could not update the name"
   },
   "adminSettings": {
     "platformTitle": "Plattforminnstillinger",

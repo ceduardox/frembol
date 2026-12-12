@@ -2,13 +2,22 @@
 
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
 
-import { useCallback, useTransition } from 'react'
+import { useCallback, useState, useTransition } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { useConfirm } from '@/components/confirm-dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import {
   Table,
@@ -25,8 +34,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DataTablePagination } from '@/components/data-table-pagination'
-import { Loader2, MoreHorizontal, Search, Trash2 } from 'lucide-react'
+import { Loader2, MoreHorizontal, Pencil, Search, Trash2 } from 'lucide-react'
 import { deleteOrganization } from '../Actions/deleteOrganization'
+import { updateOrganizationName } from '../Actions/updateOrganizationName'
 
 type OrgRow = {
   id: string
@@ -53,6 +63,7 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
   const searchParams = useSearchParams()
   const confirm = useConfirm()
   const t = useTranslations('admin')
+  const tCommon = useTranslations('common')
   const [isPending, startTransition] = useTransition()
 
   const navigate = useCallback(
@@ -104,6 +115,32 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
     })
   }
 
+  const [editingOrg, setEditingOrg] = useState<OrgRow | null>(null)
+  const [editName, setEditName] = useState('')
+  const [savingName, setSavingName] = useState(false)
+
+  const openRename = (org: OrgRow) => {
+    setEditingOrg(org)
+    setEditName(org.name)
+  }
+
+  const handleRename = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingOrg || !editName.trim() || savingName) return
+    setSavingName(true)
+    const result = await updateOrganizationName({
+      organizationId: editingOrg.id,
+      name: editName.trim(),
+    })
+    setSavingName(false)
+    if (!result.success) {
+      toast.error(result.error ?? t('organizations.failedUpdate'))
+      return
+    }
+    toast.success(t('organizations.updatedSuccess'))
+    setEditingOrg(null)
+    router.refresh()
+  }
   const statusVariant = (status: string | null) => {
     switch (status) {
       case 'active':
@@ -133,7 +170,6 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
         </form>
         {isPending && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
-
       {/* Card list (phones + small tablets) */}
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto md:hidden">
         {data.organizations.length === 0 ? (
@@ -176,6 +212,10 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => openRename(org)}>
+                    <Pencil className="mr-2 h-4 w-4" />
+                    {t('organizations.editOrganization')}
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => handleDelete(org)}
                     className="text-destructive focus:text-destructive"
@@ -189,7 +229,6 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
           ))
         )}
       </div>
-
       {/* Table (md and up) - only the rows scroll */}
       <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-lg border md:flex">
         <Table containerClassName="min-h-0 flex-1">
@@ -254,6 +293,10 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => openRename(org)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          {t('organizations.editOrganization')}
+                        </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => handleDelete(org)}
                           className="text-destructive focus:text-destructive"
@@ -270,7 +313,6 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
           </TableBody>
         </Table>
       </div>
-
       <DataTablePagination
         total={data.total}
         page={data.page}
@@ -278,6 +320,47 @@ export function AdminOrganizations({ data, search }: { data: PaginatedData; sear
         totalPages={data.totalPages}
         onNavigate={navigate}
       />
+      <Dialog
+        open={Boolean(editingOrg)}
+        onOpenChange={(open) => {
+          if (!open && !savingName) setEditingOrg(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={handleRename} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{t('organizations.editNameTitle')}</DialogTitle>
+              <DialogDescription>{t('organizations.editNameDescription')}</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="organization-name">{t('organizations.name')}</Label>
+              <Input
+                id="organization-name"
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+                maxLength={120}
+                autoFocus
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingOrg(null)}
+                disabled={savingName}
+              >
+                {tCommon('buttons.cancel')}
+              </Button>
+              <Button type="submit" disabled={savingName || !editName.trim()}>
+                {savingName && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                {tCommon('buttons.save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
+

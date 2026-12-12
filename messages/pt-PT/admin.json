@@ -73,7 +73,12 @@
     "delete": "Eliminar",
     "deletedSuccess": "Organização eliminada com sucesso",
     "failedDelete": "Não foi possível eliminar a organização",
-    "deleteOrganization": "Eliminar Organização"
+    "deleteOrganization": "Eliminar Organização",
+    "editOrganization": "Edit name",
+    "editNameTitle": "Edit organization name",
+    "editNameDescription": "Only the visible name changes. Members, settings, documents and subscription stay as they are.",
+    "updatedSuccess": "Name updated successfully",
+    "failedUpdate": "Could not update the name"
   },
   "adminSettings": {
     "platformTitle": "Definições da Plataforma",

@@ -59,3 +59,40 @@ export async function deletePaymentRecipient(id: string) {
     return { id: recipient.id }
   })
 }
+
+export async function renamePaymentRecipient(input: unknown) {
+  const parsed = z
+    .object({
+      id: z.string().min(1, 'Recipient ID is required'),
+      name: nameSchema,
+    })
+    .parse(input)
+
+  return withAuth(async (ctx) => {
+    assertAdmin(ctx)
+    const recipient = await db.paymentRecipient.findFirst({
+      where: { id: parsed.id, organizationId: ctx.organizationId },
+      select: { id: true, name: true },
+    })
+    if (!recipient) throw new Error('Recipient not found')
+    if (recipient.name === parsed.name) return recipient
+
+    const duplicate = await db.paymentRecipient.findFirst({
+      where: {
+        organizationId: ctx.organizationId,
+        name: parsed.name,
+        NOT: { id: parsed.id },
+      },
+      select: { id: true },
+    })
+    if (duplicate) throw new Error('A payment recipient with that name already exists.')
+
+    const updated = await db.paymentRecipient.update({
+      where: { id: parsed.id },
+      data: { name: parsed.name },
+      select: { id: true, name: true },
+    })
+    revalidatePath('/settings/payment')
+    return updated
+  })
+}

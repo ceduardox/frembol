@@ -31,6 +31,11 @@ export const deleteOrganizationSchema = z.object({
   organizationId: z.string().min(1, 'Organization ID is required'),
 })
 
+export const updateOrganizationNameSchema = z.object({
+  organizationId: z.string().min(1, 'Organization ID is required'),
+  name: z.string().trim().min(1, 'Organization name is required').max(120),
+})
+
 export const userSortFields = ['name', 'email', 'createdAt', 'lastSeen', 'isSuperAdmin'] as const
 export type UserSortField = (typeof userSortFields)[number]
 
@@ -46,4 +51,6 @@ export type ToggleSuperAdminInput = z.infer<typeof toggleSuperAdminSchema>
 export type DeleteUserInput = z.infer<typeof deleteUserSchema>
 export type UpdateUserInput = z.infer<typeof updateUserSchema>
 export type DeleteOrganizationInput = z.infer<typeof deleteOrganizationSchema>
+export type UpdateOrganizationNameInput = z.infer<typeof updateOrganizationNameSchema>
 export type AdminSearchInput = z.infer<typeof adminSearchSchema>
+

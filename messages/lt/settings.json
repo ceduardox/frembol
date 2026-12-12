@@ -1057,7 +1057,11 @@
     "recipientAdded": "Recipient added",
     "recipientDeleted": "Recipient deleted",
     "recipientsSaveFailed": "Could not save the recipient.",
-    "deleteRecipient": "Delete recipient"
+    "deleteRecipient": "Delete recipient",
+    "editRecipient": "Edit recipient",
+    "recipientUpdated": "Recipient updated",
+    "renameRecipientTitle": "Edit recipient",
+    "renameRecipientDescription": "Only the visible name changes. Past payments keep the name they were recorded with."
   },
   "tax": {
     "title": "Mokestis",

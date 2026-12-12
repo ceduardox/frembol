@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Loader2 } from 'lucide-react'
+import { Camera, Loader2, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
@@ -49,6 +49,9 @@ export function SalaryEntryDialog({
   const t = useTranslations('common.salaries')
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [receiptPreview, setReceiptPreview] = useState('')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayIso())
   const [category, setCategory] = useState<'absence' | 'other'>('absence')
@@ -61,8 +64,31 @@ export function SalaryEntryDialog({
     setDate(todayIso())
     setCategory('absence')
     setNote('')
+    setReceiptFile(null)
+    setReceiptPreview('')
     if (fileRef.current) fileRef.current.value = ''
+    if (cameraRef.current) cameraRef.current.value = ''
   }, [open, mode, pending])
+
+  useEffect(() => {
+    return () => {
+      if (receiptPreview) URL.revokeObjectURL(receiptPreview)
+    }
+  }, [receiptPreview])
+
+  const chooseReceipt = (file: File | undefined) => {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast.error(t('receiptUploadFailed'))
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(t('receiptUploadFailed'))
+      return
+    }
+    setReceiptFile(file)
+    setReceiptPreview(URL.createObjectURL(file))
+  }
 
   const submit = async () => {
     const parsedAmount = Number(amount)
@@ -88,10 +114,9 @@ export function SalaryEntryDialog({
     }
 
     const entryId = result.data.id
-    const file = fileRef.current?.files?.[0]
-    if (mode === 'advance' && file) {
+    if (mode === 'advance' && receiptFile) {
       const body = new FormData()
-      body.append('file', file)
+      body.append('file', receiptFile)
       const upload = await fetch(`/api/protected/salaries/entries/${entryId}/receipt`, {
         method: 'POST',
         body,
@@ -124,7 +149,7 @@ export function SalaryEntryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{t('entryFor', { name: profile.name })}</DialogDescription>
@@ -192,15 +217,80 @@ export function SalaryEntryDialog({
           </div>
 
           {mode === 'advance' && (
-            <div className="space-y-2">
+            <div className="space-y-2 rounded-lg border border-dashed p-3">
               <Label htmlFor="salary-receipt-image">{t('receiptImage')}</Label>
-              <Input
-                id="salary-receipt-image"
+              <input
                 ref={fileRef}
+                id="salary-receipt-image"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                className="hidden"
                 disabled={saving}
+                onChange={(event) => {
+                  chooseReceipt(event.target.files?.[0])
+                  event.target.value = ''
+                }}
               />
+              <input
+                ref={cameraRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                disabled={saving}
+                onChange={(event) => {
+                  chooseReceipt(event.target.files?.[0])
+                  event.target.value = ''
+                }}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Upload className="mr-1 h-3.5 w-3.5" />
+                  {t('uploadFile')}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => cameraRef.current?.click()}
+                >
+                  <Camera className="mr-1 h-3.5 w-3.5" />
+                  {t('takePhoto')}
+                </Button>
+              </div>
+              {receiptFile && receiptPreview && (
+                <div className="bg-muted/30 flex items-center gap-2 rounded-md border p-2">
+                  <img
+                    src={receiptPreview}
+                    alt=""
+                    className="h-12 w-12 rounded object-cover"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-xs">{receiptFile.name}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive h-7"
+                    disabled={saving}
+                    onClick={() => {
+                      setReceiptFile(null)
+                      setReceiptPreview('')
+                      if (fileRef.current) fileRef.current.value = ''
+                      if (cameraRef.current) cameraRef.current.value = ''
+                    }}
+                  >
+                    <X className="mr-1 h-3.5 w-3.5" />
+                    {t('removeFile')}
+                  </Button>
+                </div>
+              )}
               <p className="text-muted-foreground text-xs">{t('receiptImageHint')}</p>
             </div>
           )}
@@ -225,3 +315,7 @@ export function SalaryEntryDialog({
     </Dialog>
   )
 }
+
+
+
+

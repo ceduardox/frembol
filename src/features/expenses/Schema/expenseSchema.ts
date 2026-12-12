@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { optionalUploadUrlSchema } from '@/lib/upload-url'
 
 export const expenseCategories = [
   'rent',
@@ -10,14 +11,15 @@ export const expenseCategories = [
   'other',
 ] as const
 
-export type ExpenseCategory = (typeof expenseCategories)[number]
+export type ExpenseCategory = string
 
 export const createExpenseSchema = z.object({
-  category: z.enum(expenseCategories).default('other'),
+  category: z.string().trim().min(1).max(80).default('other'),
   description: z.string().trim().max(300).optional(),
   amount: z.coerce.number().positive('Amount must be greater than zero'),
   date: z.string().min(1),
   paymentMethod: z.string().trim().max(60).optional(),
+  receiptUrl: optionalUploadUrlSchema.optional(),
 })
 
 export const updateExpenseSchema = createExpenseSchema.partial().extend({
@@ -26,3 +28,6 @@ export const updateExpenseSchema = createExpenseSchema.partial().extend({
 
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>
 export type UpdateExpenseInput = z.infer<typeof updateExpenseSchema>
+
+
+

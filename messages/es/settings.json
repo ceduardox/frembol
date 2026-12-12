@@ -1057,7 +1057,11 @@
     "recipientAdded": "Cobrador agregado",
     "recipientDeleted": "Cobrador eliminado",
     "recipientsSaveFailed": "No se pudo guardar el cobrador.",
-    "deleteRecipient": "Eliminar cobrador"
+    "deleteRecipient": "Eliminar cobrador",
+    "editRecipient": "Editar cobrador",
+    "recipientUpdated": "Cobrador actualizado",
+    "renameRecipientTitle": "Editar cobrador",
+    "renameRecipientDescription": "Cambia solo el nombre visible. Los pagos anteriores conservan el nombre con el que se registraron."
   },
   "tax": {
     "title": "Impuesto",

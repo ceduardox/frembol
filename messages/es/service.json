@@ -194,7 +194,7 @@
     "helpDelete": "Elimina esta pieza de la orden. No borra el inventario.",
     "showInPdf": "Mostrar en PDF",
     "showInPdfShort": "PDF",
-    "showInPdfHelp": "Si lo desmarc?s, esta pieza no se imprime en la orden de trabajo ni en la factura. No cambia los totales."
+    "showInPdfHelp": "Si lo desmarcás, esta pieza no se imprime en la orden de trabajo ni en la factura. No cambia los totales."
   },
   "labor": {
     "title": "Mano de Obra",

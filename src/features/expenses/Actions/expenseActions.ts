@@ -67,6 +67,7 @@ export async function createExpense(input: unknown) {
           amount: data.amount,
           date: atLocalNoon(data.date),
           paymentMethod: data.paymentMethod || null,
+          receiptUrl: data.receiptUrl || null,
         },
         select: { id: true },
       })
@@ -104,6 +105,7 @@ export async function updateExpense(input: unknown) {
           ...(data.paymentMethod !== undefined
             ? { paymentMethod: data.paymentMethod || null }
             : {}),
+          ...(data.receiptUrl !== undefined ? { receiptUrl: data.receiptUrl || null } : {}),
         },
       })
 
@@ -140,3 +142,4 @@ export async function deleteExpense(id: string) {
     }
   )
 }
+

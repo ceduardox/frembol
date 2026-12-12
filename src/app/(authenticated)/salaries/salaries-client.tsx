@@ -15,6 +15,7 @@ import {
   CircleDollarSign,
   FileText,
   History,
+  Search,
   Settings2,
   Trash2,
   Users,
@@ -25,6 +26,14 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useDateSettings } from '@/components/date-settings-context'
 import { formatCurrency, formatDate } from '@/lib/format'
@@ -70,6 +79,9 @@ export function SalariesClient({
   const [expandedId, setExpandedId] = useState<string | null>(initial[0]?.id ?? null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [attendanceOpen, setAttendanceOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [entryTypeFilter, setEntryTypeFilter] = useState('all')
 
   useEffect(() => {
     if (!initial.some((profile) => profile.id === selectedId)) {
@@ -108,6 +120,26 @@ export function SalariesClient({
     [initial]
   )
 
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    return rows.filter(({ profile, balance: rowBalance }) => {
+      if (query && !profile.name.toLowerCase().includes(query)) return false
+      const status =
+        profile.monthlyAmount <= 0
+          ? 'not-configured'
+          : rowBalance.pending > 0
+            ? 'pending'
+            : rowBalance.pending < 0
+              ? 'against'
+              : 'up-to-date'
+      return statusFilter === 'all' || status === statusFilter
+    })
+  }, [rows, search, statusFilter])
+
+  const filteredEntries = useMemo(
+    () => entries.filter((entry) => entryTypeFilter === 'all' || entry.type === entryTypeFilter),
+    [entries, entryTypeFilter]
+  )
   const money = (value: number) => formatCurrency(value, currencyCode, currencyFormat)
   const day = (value: string) => formatDate(new Date(`${value}T00:00:00`), dateFormat)
 
@@ -202,6 +234,35 @@ export function SalariesClient({
         </div>
       </div>
 
+      <Card className="shadow-sm">
+        <CardContent className="flex flex-wrap items-center gap-2 p-3">
+          <div className="relative min-w-[180px] flex-1 sm:max-w-sm">
+            <Search className="text-muted-foreground pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={t('salarySearchPlaceholder')}
+              className="h-9 pl-8 text-sm"
+            />
+          </div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-9 w-full sm:w-[190px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('allStatuses')}</SelectItem>
+              <SelectItem value="pending">{t('pending')}</SelectItem>
+              <SelectItem value="against">{t('against')}</SelectItem>
+              <SelectItem value="up-to-date">{t('upToDate')}</SelectItem>
+              <SelectItem value="not-configured">{t('salaryNotConfigured')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Badge variant="outline" className="ml-auto text-muted-foreground">
+            {filteredRows.length} / {initial.length}
+          </Badge>
+        </CardContent>
+      </Card>
+
       <div className="space-y-4">
         <Card className="overflow-hidden shadow-sm">
           <CardHeader className="from-primary/[0.07] border-b bg-gradient-to-r via-transparent to-transparent">
@@ -212,7 +273,7 @@ export function SalariesClient({
               </CardTitle>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-muted-foreground">
-                  {initial.length}
+                  {filteredRows.length}
                 </Badge>
                 <Button variant="outline" size="sm" asChild>
                   <a
@@ -228,7 +289,12 @@ export function SalariesClient({
             </div>
           </CardHeader>
           <CardContent className="space-y-2 bg-muted/10 p-3 sm:p-4">
-            {rows.map(({ profile, period: rowPeriod, balance: rowBalance, tenure }) => {
+            {filteredRows.length === 0 ? (
+              <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
+                {t('noMatches')}
+              </p>
+            ) : (
+              filteredRows.map(({ profile, period: rowPeriod, balance: rowBalance, tenure }) => {
               const expanded = expandedId === profile.id
               return (
                 <div
@@ -353,7 +419,7 @@ export function SalariesClient({
                   )}
                 </div>
               )
-            })}
+            }))}
           </CardContent>
         </Card>
 
@@ -464,20 +530,34 @@ export function SalariesClient({
               </div>
 
               <div>
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">{t('periodEntries')}</h3>
-                  <Badge variant="outline" className="text-xs">
-                    {entries.length}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Select value={entryTypeFilter} onValueChange={setEntryTypeFilter}>
+                      <SelectTrigger className="h-8 w-[170px] text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">{t('allEntries')}</SelectItem>
+                        <SelectItem value="advance">{t('advance')}</SelectItem>
+                        <SelectItem value="deduction">{t('deduction')}</SelectItem>
+                        <SelectItem value="payment">{t('payment')}</SelectItem>
+                        <SelectItem value="bonus">{t('bonus')}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Badge variant="outline" className="text-xs">
+                      {filteredEntries.length}
+                    </Badge>
+                  </div>
                 </div>
 
-                {entries.length === 0 ? (
+                {filteredEntries.length === 0 ? (
                   <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
                     {t('noEntries')}
                   </p>
                 ) : (
                   <div className="overflow-hidden rounded-xl border">
-                    {entries.map((entry) => (
+                    {filteredEntries.map((entry) => (
                       <div
                         key={entry.id}
                         className="flex flex-wrap items-center gap-3 border-b p-3 transition-colors last:border-b-0 hover:bg-muted/30"
@@ -684,3 +764,8 @@ function entryLabel(
   }
   return t(entry.type)
 }
+
+
+
+
+

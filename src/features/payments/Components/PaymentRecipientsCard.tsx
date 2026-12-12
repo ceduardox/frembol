@@ -2,22 +2,32 @@
 
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { Loader2, Plus, Trash2, UserRound } from 'lucide-react'
+import { Loader2, Pencil, Plus, Trash2, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppCard } from '@/components/app-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   addPaymentRecipient,
   deletePaymentRecipient,
   getPaymentRecipients,
+  renamePaymentRecipient,
 } from '../Actions/paymentRecipientActions'
 
 type Recipient = { id: string; name: string }
 
 export function PaymentRecipientsCard() {
   const t = useTranslations('settings.payment')
+  const tCommon = useTranslations('common')
   const [recipients, setRecipients] = useState<Recipient[]>([])
   const [name, setName] = useState('')
   const [loading, setLoading] = useState(true)
@@ -46,6 +56,33 @@ export function PaymentRecipientsCard() {
     toast.success(t('recipientAdded'))
   }
 
+  const [editingRecipient, setEditingRecipient] = useState<Recipient | null>(null)
+  const [editName, setEditName] = useState('')
+  const [renaming, setRenaming] = useState(false)
+
+  const openRename = (recipient: Recipient) => {
+    setEditingRecipient(recipient)
+    setEditName(recipient.name)
+  }
+
+  const rename = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editingRecipient || !editName.trim() || renaming) return
+    setRenaming(true)
+    const result = await renamePaymentRecipient({
+      id: editingRecipient.id,
+      name: editName.trim(),
+    })
+    setRenaming(false)
+    if (!result.success) {
+      toast.error(result.error || t('recipientsSaveFailed'))
+      return
+    }
+    setEditingRecipient(null)
+    const next = await getPaymentRecipients()
+    setRecipients(next.success && next.data ? next.data : [])
+    toast.success(t('recipientUpdated'))
+  }
   const remove = async (recipient: Recipient) => {
     setDeleting(recipient.id)
     const result = await deletePaymentRecipient(recipient.id)
@@ -109,6 +146,15 @@ export function PaymentRecipientsCard() {
               <Button
                 variant="ghost"
                 size="icon"
+                className="text-muted-foreground hover:text-foreground h-8 w-8"
+                onClick={() => openRename(recipient)}
+                aria-label={t('editRecipient')}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
                 className="text-muted-foreground hover:text-destructive h-8 w-8"
                 disabled={deleting === recipient.id}
                 onClick={() => void remove(recipient)}
@@ -124,6 +170,50 @@ export function PaymentRecipientsCard() {
           ))}
         </div>
       )}
+
+      <Dialog
+        open={Boolean(editingRecipient)}
+        onOpenChange={(open) => {
+          if (!open && !renaming) setEditingRecipient(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <form onSubmit={rename} className="space-y-4">
+            <DialogHeader>
+              <DialogTitle>{t('renameRecipientTitle')}</DialogTitle>
+              <DialogDescription>{t('renameRecipientDescription')}</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="recipient-edit-name">{t('recipientName')}</Label>
+              <Input
+                id="recipient-edit-name"
+                value={editName}
+                onChange={(event) => setEditName(event.target.value)}
+                maxLength={120}
+                autoFocus
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditingRecipient(null)}
+                disabled={renaming}
+              >
+                {tCommon('buttons.cancel')}
+              </Button>
+              <Button type="submit" disabled={renaming || !editName.trim()}>
+                {renaming && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+                {tCommon('buttons.save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppCard>
   )
 }
+
+
+

@@ -73,7 +73,12 @@
     "delete": "Sil",
     "deletedSuccess": "Organizasyon başarıyla silindi",
     "failedDelete": "Organizasyon silinemedi",
-    "deleteOrganization": "Organizasyonu Sil"
+    "deleteOrganization": "Organizasyonu Sil",
+    "editOrganization": "Edit name",
+    "editNameTitle": "Edit organization name",
+    "editNameDescription": "Only the visible name changes. Members, settings, documents and subscription stay as they are.",
+    "updatedSuccess": "Name updated successfully",
+    "failedUpdate": "Could not update the name"
   },
   "adminSettings": {
     "platformTitle": "Platform Ayarları",

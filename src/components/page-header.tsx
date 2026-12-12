@@ -145,6 +145,7 @@ const breadcrumbMap: Record<string, BreadcrumbSegment[]> = {
     { key: 'jobsDetail' },
   ],
   '/timesheets': [{ key: 'timesheets' }],
+  '/expenses': [{ key: 'expenses' }],
   '/salaries': [{ key: 'salaries' }],
   '/salaries/profit': [{ key: 'salaries', href: '/salaries' }, { key: 'dailyProfit' }],
   '/salaries/profit/jobs': [
@@ -382,3 +383,4 @@ export function PageHeader() {
     </>
   )
 }
+

@@ -83,7 +83,7 @@ export function SalaryProfileDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('configureTitle', { name: profile.name })}</DialogTitle>
           <DialogDescription>{t('configureDescription')}</DialogDescription>
@@ -195,3 +195,4 @@ export function SalaryProfileDialog({
     </Dialog>
   )
 }
+

@@ -713,3 +713,11 @@ input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+/* Native date fields: the browser's calendar glyph is black and disappears
+   on the dark theme. Inverting it keeps the icon readable without changing
+   the field itself. */
+.dark input[type='date']::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.9;
+}

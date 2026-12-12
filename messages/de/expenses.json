@@ -29,5 +29,33 @@
     "supplies": "Supplies",
     "salary": "Wages",
     "other": "Other"
-  }
+  },
+  "categorySearch": "Search or create category...",
+  "categoryCreate": "Create category ?{name}?",
+  "categoryNone": "No categories.",
+  "receipt": "Receipt",
+  "uploadFile": "Upload file",
+  "takePhoto": "Take photo",
+  "viewReceipt": "View receipt",
+  "removeReceipt": "Remove",
+  "receiptHint": "Photo or PDF of the purchase or payment receipt.",
+  "receiptUploadFailed": "Could not upload the receipt",
+  "paymentMethods": {
+    "cash": "Cash",
+    "transfer": "Transfer",
+    "card": "Card",
+    "qr": "QR",
+    "other": "Other"
+  },
+  "paymentMethodSearch": "Search or create payment method...",
+  "paymentMethodCreate": "Create payment method ?{name}?",
+  "paymentMethodNone": "No payment methods.",
+  "listView": "List",
+  "calendarView": "Calendar",
+  "calendarDescription": "Expenses by day in the calendar.",
+  "monthTotal": "Month total",
+  "previousMonth": "Previous month",
+  "nextMonth": "Next month",
+  "dayExpenses": "Expenses for {date}",
+  "noExpensesDay": "No expenses on this day."
 }

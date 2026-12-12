@@ -293,6 +293,12 @@
     "showColumns": "Show columns",
     "allColumns": "All columns",
     "allStatuses": "All statuses",
-    "searchPlaceholder": "Search customer, order, detail or material"
+    "searchPlaceholder": "Search customer, order, detail or material",
+    "salarySearchPlaceholder": "Search worker...",
+    "noMatches": "No workers match.",
+    "allEntries": "All movements",
+    "uploadFile": "Upload file",
+    "takePhoto": "Take photo",
+    "removeFile": "Remove"
   }
 }

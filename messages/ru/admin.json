@@ -73,7 +73,12 @@
     "delete": "Удалить",
     "deletedSuccess": "Организация успешно удалена",
     "failedDelete": "Не удалось удалить организацию",
-    "deleteOrganization": "Удалить организацию"
+    "deleteOrganization": "Удалить организацию",
+    "editOrganization": "Edit name",
+    "editNameTitle": "Edit organization name",
+    "editNameDescription": "Only the visible name changes. Members, settings, documents and subscription stay as they are.",
+    "updatedSuccess": "Name updated successfully",
+    "failedUpdate": "Could not update the name"
   },
   "adminSettings": {
     "platformTitle": "Настройки платформы",

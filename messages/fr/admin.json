@@ -73,7 +73,12 @@
     "delete": "Supprimer",
     "deletedSuccess": "Organisation supprimée avec succès",
     "failedDelete": "Échec de la suppression de l'organisation",
-    "deleteOrganization": "Supprimer l'organisation"
+    "deleteOrganization": "Supprimer l'organisation",
+    "editOrganization": "Edit name",
+    "editNameTitle": "Edit organization name",
+    "editNameDescription": "Only the visible name changes. Members, settings, documents and subscription stay as they are.",
+    "updatedSuccess": "Name updated successfully",
+    "failedUpdate": "Could not update the name"
   },
   "adminSettings": {
     "platformTitle": "Paramètres de la plateforme",

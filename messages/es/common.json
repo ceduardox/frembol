@@ -281,18 +281,24 @@
     "totalCost": "Costo total",
     "ordersTitle": "Órdenes de trabajo",
     "planillaTitle": "PLANILLA DE TRABAJOS",
-    "planillaSubtitle": "Trabajos y cobros del per?odo",
+    "planillaSubtitle": "Trabajos y cobros del período",
     "cash": "AL CONTADO",
     "partial": "PARCIAL",
     "paidStatus": "PAGADO",
     "unassigned": "SIN ASIGNAR",
     "planillaPu": "P/UT.",
     "planillaPm": "P.M",
-    "planillaEmpty": "No hay trabajos en el per?odo",
+    "planillaEmpty": "No hay trabajos en el período",
     "columns": "Columnas",
     "showColumns": "Mostrar columnas",
     "allColumns": "Todas las columnas",
     "allStatuses": "Todos los estados",
-    "searchPlaceholder": "Buscar cliente, O.T., detalle o material"
+    "searchPlaceholder": "Buscar cliente, O.T., detalle o material",
+    "salarySearchPlaceholder": "Buscar trabajador...",
+    "noMatches": "No hay trabajadores que coincidan.",
+    "allEntries": "Todos los movimientos",
+    "uploadFile": "Subir archivo",
+    "takePhoto": "Tomar foto",
+    "removeFile": "Quitar"
   }
 }

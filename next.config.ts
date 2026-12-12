@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [],
   },
-  allowedDevOrigins: ['10.0.0.217', '192.168.30.111'],
+  allowedDevOrigins: ['10.0.0.217', '192.168.30.111', '127.0.0.1', 'localhost'],
   experimental: {
     // Bound build workers on shared VPS to avoid memory exhaustion
     cpus: 1,
@@ -62,3 +62,4 @@ const nextConfig: NextConfig = {
 }
 
 export default withNextIntl(nextConfig)
+
