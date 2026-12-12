@@ -16,7 +16,8 @@
     "techniciansOverview": "Vue d'ensemble",
     "clockedTime": "Temps pointé",
     "profit": "Profitability",
-    "purchases": "Purchases"
+    "purchases": "Purchases",
+    "selectReport": "Select report"
   },
   "dateRange": {
     "to": "au",

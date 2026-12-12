@@ -20,6 +20,8 @@ export const servicePartSchema = z.object({
   markupPercent: z.coerce.number().min(-100).default(0),
   inventoryPartId: z.string().optional(),
   receiptUrl: optionalUploadUrlSchema.optional(),
+  /** Whether the line is printed on the customer's work order/invoice. */
+  showInPdf: z.boolean().default(true),
 })
 
 export const serviceLaborSchema = z.object({

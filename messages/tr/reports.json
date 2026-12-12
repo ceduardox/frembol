@@ -16,7 +16,8 @@
     "techniciansOverview": "Genel bakış",
     "clockedTime": "Kaydedilen süre",
     "profit": "Profitability",
-    "purchases": "Purchases"
+    "purchases": "Purchases",
+    "selectReport": "Select report"
   },
   "dateRange": {
     "to": "-",

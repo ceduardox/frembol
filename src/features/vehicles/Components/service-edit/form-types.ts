@@ -89,6 +89,7 @@ export const emptyPart = (defaultMarkupPercent: number = 0): ServicePartInput =>
   unitCost: 0,
   markupPercent: defaultMarkupPercent,
   receiptUrl: '',
+  showInPdf: true,
 })
 
 export const makeEmptyLabor = (defaultRate: number): ServiceLaborInput => ({
@@ -115,3 +116,4 @@ export type ConcernRow = ServiceConcernInput & {
   confirmedAt?: string | null
   confirmedByName?: string | null
 }
+

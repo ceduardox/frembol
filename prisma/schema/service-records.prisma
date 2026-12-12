@@ -252,6 +252,8 @@ model Payment {
   date       DateTime @default(now())
   method     String   @default("other")
   note       String?
+  /// Photo or PDF of the payment receipt / transfer slip, kept with the payment.
+  receiptUrl String?
   /// Name snapshotted from PaymentRecipient when the money was taken. Cash may
   /// be handed to different people for the same invoice.
   receivedBy String?
@@ -320,6 +322,10 @@ model ServicePart {
   /// photographed when the part was bought outside the stock room. Internal
   /// evidence for the cost, never printed on the customer's invoice.
   receiptUrl      String?
+  /// Whether this line is printed on the job's work order and invoice. The
+  /// line still counts towards the job's totals; hiding it only affects the
+  /// customer-facing document.
+  showInPdf       Boolean @default(true)
 
   serviceRecordId String
   serviceRecord   ServiceRecord @relation(fields: [serviceRecordId], references: [id], onDelete: Cascade)

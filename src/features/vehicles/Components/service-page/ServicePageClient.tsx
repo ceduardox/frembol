@@ -284,6 +284,7 @@ export function ServicePageClient({
             unitCost: part.unitCost,
             markupPercent,
             inventoryPartId: part.id,
+            showInPdf: true,
           },
           ...prev,
         ])
@@ -407,6 +408,7 @@ export function ServicePageClient({
         unitCost: 0,
         markupPercent: 0,
         inventoryPartId: part.inventoryPartId || '',
+        showInPdf: true,
       }))
       formState.dirtySetPartItems((prev) => [...newParts, ...prev])
     }
@@ -1161,3 +1163,4 @@ export function ServicePageClient({
     </ShopFeeProvider>
   )
 }
+

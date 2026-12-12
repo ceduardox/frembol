@@ -191,7 +191,10 @@
     "description": "Manage the job parts",
     "newPart": "New",
     "helpCategory": "Group used to sort and find the part. Search or create a new one.",
-    "helpDelete": "Removes this part from the job. It does not delete it from inventory."
+    "helpDelete": "Removes this part from the job. It does not delete it from inventory.",
+    "showInPdf": "Show on PDF",
+    "showInPdfShort": "PDF",
+    "showInPdfHelp": "If unchecked, this part is not printed on the work order or invoice. Totals do not change."
   },
   "labor": {
     "title": "Mão de Obra e Serviços",
@@ -326,7 +329,14 @@
     "failedUpdate": "Falha ao atualizar o pagamento",
     "adjustPrice": "Adjust service prices",
     "receivedBy": "Received by",
-    "receivedByNone": "Not specified"
+    "receivedByNone": "Not specified",
+    "receipt": "Receipt",
+    "uploadFile": "Upload file",
+    "takePhoto": "Take photo",
+    "receiptHint": "Photo or PDF of the payment receipt.",
+    "viewReceipt": "View receipt",
+    "removeReceipt": "Remove",
+    "receiptUploadFailed": "Could not upload the receipt"
   },
   "attachments": {
     "deleteTitle": "Deletar Anexo",

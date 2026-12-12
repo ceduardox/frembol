@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Camera,
   FileText,
@@ -63,7 +64,7 @@ interface PartsEditorProps {
   updatePart: (
     index: number,
     field: keyof ServicePartInput,
-    value: string | number,
+    value: string | number | boolean,
     options?: { commit?: boolean }
   ) => void
   partsSubtotal: number
@@ -102,7 +103,7 @@ function SortablePartRow({
   updatePart: (
     index: number,
     field: keyof ServicePartInput,
-    value: string | number,
+    value: string | number | boolean,
     options?: { commit?: boolean }
   ) => void
   onDelete: () => void
@@ -135,6 +136,7 @@ function SortablePartRow({
       style={style}
       className={cn(
         'rounded-xl border border-border/80 bg-card/60 p-3 shadow-2xs transition-all hover:border-sky-500/30 @2xl:p-4',
+        part.showInPdf === false && 'border-dashed opacity-70',
         isDragging && dragEnabled && 'z-10 opacity-75'
       )}
     >
@@ -149,6 +151,20 @@ function SortablePartRow({
 
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex items-center justify-end gap-1">
+            <label
+              className="mr-auto flex cursor-pointer select-none items-center gap-1.5 text-[11px] text-muted-foreground"
+              title={t('showInPdfHelp')}
+            >
+              <Checkbox
+                checked={part.showInPdf !== false}
+                onCheckedChange={(checked) =>
+                  updatePart(index, 'showInPdf', checked === true)
+                }
+                aria-label={t('showInPdf')}
+              />
+              <span className="hidden @2xl:inline">{t('showInPdf')}</span>
+              <span className="@2xl:hidden">{t('showInPdfShort')}</span>
+            </label>
             <PartReceiptButton
               receiptUrl={part.receiptUrl}
               onChange={(url) => updatePart(index, 'receiptUrl', url)}
@@ -745,6 +761,7 @@ export function PartsEditor({
     </div>
   )
 }
+
 
 
 

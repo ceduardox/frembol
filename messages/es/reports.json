@@ -16,7 +16,8 @@
     "techniciansOverview": "Resumen",
     "clockedTime": "Tiempo registrado",
     "profit": "Rentabilidad",
-    "purchases": "Compras"
+    "purchases": "Compras",
+    "selectReport": "Seleccionar informe"
   },
   "dateRange": {
     "to": "a",

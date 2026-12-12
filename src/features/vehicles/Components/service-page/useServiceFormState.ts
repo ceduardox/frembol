@@ -317,7 +317,7 @@ export function useServiceFormState({
     (
       index: number,
       field: keyof ServicePartInput,
-      value: string | number,
+      value: string | number | boolean,
       options: { commit?: boolean } = {}
     ) => {
       void options
@@ -561,3 +561,4 @@ export function useServiceFormState({
     initialData,
   }
 }
+

@@ -118,6 +118,7 @@ export function InventoryPickerDialog({
                   unitCost: ip.unitCost,
                   markupPercent,
                   inventoryPartId: ip.id,
+                  showInPdf: true,
                 })
                 onOpenChange(false)
               }}
@@ -188,3 +189,4 @@ export function InventoryPickerDialog({
     </Dialog>
   )
 }
+

@@ -16,7 +16,8 @@
     "techniciansOverview": "Overview",
     "clockedTime": "Clocked time",
     "profit": "Profitability",
-    "purchases": "Purchases"
+    "purchases": "Purchases",
+    "selectReport": "Select report"
   },
   "dateRange": {
     "to": "to",

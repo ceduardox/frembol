@@ -1,0 +1,720 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocale, useTranslations } from 'next-intl'
+import {
+  Columns3,
+  Download,
+  FileSpreadsheet,
+  Loader2,
+  RefreshCw,
+  Search,
+  TrendingUp,
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { DateInput } from '@/components/ui/date-input'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { useDateSettings } from '@/components/date-settings-context'
+import { formatCurrency, formatDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { getPaymentRecipients } from '@/features/payments/Actions/paymentRecipientActions'
+import {
+  getJobProfitReport,
+  type JobProfitRow,
+} from '@/features/salaries/Actions/profitActions'
+import { buildPlanillaModel, planillaStatusTone } from '@/features/salaries/Lib/planilla'
+import type {
+  ProfitPlanillaDay,
+  ProfitPlanillaRow,
+} from '@/features/salaries/Pdf/ProfitPlanillaPdf'
+import { addDaysIso, todayIso } from '@/features/salaries/Lib/salaryPeriod'
+
+type StatusFilter = 'all' | 'pending' | 'partial' | 'paid'
+
+type BaseColumnKey =
+  | 'date'
+  | 'customer'
+  | 'detail'
+  | 'pu'
+  | 'materials'
+  | 'pm'
+  | 'utility'
+  | 'orderNumber'
+  | 'amount'
+  | 'paid'
+  | 'credit'
+  | 'status'
+
+type Column = {
+  key: string
+  label: string
+  weight: number
+  align?: 'left' | 'right' | 'center'
+}
+
+const getStatusTone = (job: JobProfitRow) => planillaStatusTone(job.laborAmount, job.paid)
+
+function matchesQuery(job: JobProfitRow, query: string) {
+  if (!query) return true
+  return [
+    job.customer,
+    job.vehicle,
+    job.title,
+    job.orderNumber,
+    ...job.labor.map((line) => line.description),
+    ...job.parts.map((part) => `${part.name} ${part.partNumber ?? ''}`),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .includes(query)
+}
+
+export function ProfitPlanillaClient({
+  currencyCode,
+  currencyFormat,
+  embedded = false,
+  initialStart,
+  initialEnd,
+}: {
+  currencyCode: string
+  currencyFormat: 'symbol' | 'code'
+  embedded?: boolean
+  initialStart?: string
+  initialEnd?: string
+}) {
+  const t = useTranslations('common.salaries')
+  const locale = useLocale()
+  const { dateFormat } = useDateSettings()
+  const today = todayIso()
+  const defaultStart = initialStart ?? addDaysIso(today, -30)
+  const defaultEnd = initialEnd ?? today
+
+  const [startDate, setStartDate] = useState(defaultStart)
+  const [endDate, setEndDate] = useState(defaultEnd)
+  const [jobs, setJobs] = useState<JobProfitRow[]>([])
+  const [configuredRecipients, setConfiguredRecipients] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set())
+
+  const money = useCallback(
+    (value: number) => formatCurrency(value, currencyCode, currencyFormat),
+    [currencyCode, currencyFormat]
+  )
+
+  const dateLabel = useCallback(
+    (isoDate: string) =>
+      formatDate(new Date(`${isoDate}T00:00:00`), dateFormat),
+    [dateFormat]
+  )
+
+  const dayLabel = useCallback(
+    (isoDate: string) =>
+      new Intl.DateTimeFormat(locale, { weekday: 'long' })
+        .format(new Date(`${isoDate}T12:00:00`))
+        .toUpperCase(),
+    [locale]
+  )
+
+  const load = useCallback(
+    async (from: string, to: string) => {
+      setLoading(true)
+      const [jobsResult, recipientsResult] = await Promise.all([
+        getJobProfitReport({ startDate: from, endDate: to }),
+        getPaymentRecipients().catch(() => ({ success: false as const, data: [] })),
+      ])
+      if (jobsResult.success && jobsResult.data) setJobs(jobsResult.data.rows)
+      setConfiguredRecipients(
+        recipientsResult.success && recipientsResult.data
+          ? recipientsResult.data.map((recipient) => recipient.name)
+          : []
+      )
+      setLoading(false)
+    },
+    []
+  )
+
+  useEffect(() => {
+    void load(defaultStart, defaultEnd)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const apply = () => {
+    if (startDate > endDate) return
+    void load(startDate, endDate)
+  }
+
+  const model = useMemo(() => {
+    const search = query.trim().toLowerCase()
+    const filtered = jobs.filter((job) => {
+      if (!matchesQuery(job, search)) return false
+      if (statusFilter !== 'all' && getStatusTone(job) !== statusFilter) return false
+      return true
+    })
+    return buildPlanillaModel(filtered, {
+      configuredRecipients,
+      unassignedLabel: t('unassigned'),
+      money,
+      date: dateLabel,
+      dayLabel,
+      statusLabel: (tone) =>
+        t(tone === 'paid' ? 'paidStatus' : tone === 'partial' ? 'partial' : 'pending'),
+    })
+  }, [
+    jobs,
+    configuredRecipients,
+    query,
+    statusFilter,
+    money,
+    dateLabel,
+    dayLabel,
+    t,
+  ])
+
+  const baseColumns: Column[] = [
+    { key: 'date', label: t('date'), weight: 5, align: 'center' },
+    { key: 'customer', label: t('customer'), weight: 10 },
+    { key: 'detail', label: t('detail'), weight: 14 },
+    { key: 'pu', label: t('planillaPu'), weight: 5.5, align: 'right' },
+    { key: 'materials', label: t('materials'), weight: 12 },
+    { key: 'pm', label: t('planillaPm'), weight: 5.5, align: 'right' },
+    { key: 'utility', label: t('utility'), weight: 5.5, align: 'right' },
+    { key: 'orderNumber', label: t('orderNumber'), weight: 5.5, align: 'center' },
+    { key: 'amount', label: t('workAmount'), weight: 6.5, align: 'right' },
+    { key: 'paid', label: t('paid'), weight: 5.5, align: 'right' },
+    { key: 'credit', label: t('credit'), weight: 6, align: 'right' },
+    { key: 'status', label: t('status'), weight: 7, align: 'center' },
+  ]
+  const recipientColumns: Column[] = model.recipients.map((name, index) => ({
+    key: `recipient:${index}`,
+    label: name,
+    weight: 5,
+    align: 'right',
+  }))
+  const allColumns = [...baseColumns, ...recipientColumns]
+  const visibleColumns = allColumns.filter((column) => !hiddenColumns.has(column.key))
+  const totalWeight = visibleColumns.reduce((sum, column) => sum + column.weight, 0)
+  const visibleRecipients = recipientsFor(model.recipients, hiddenColumns)
+  const hasRecipients = visibleRecipients.length > 0
+  const hasAnyCredit = model.days.some((day) => day.rows.some((row) => Boolean(row.credit)))
+  const hasAnyPaid = model.days.some((day) => day.rows.some((row) => Boolean(row.paid)))
+  const exportQuery = `?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}`
+
+  const toggleColumn = (key: string, visible: boolean) => {
+    setHiddenColumns((current) => {
+      const next = new Set(current)
+      if (visible) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  return (
+    <div className={cn('space-y-4', !embedded && 'p-4 pt-0')}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="bg-primary/10 text-primary ring-primary/15 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ring-1">
+            <TrendingUp className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">{t('dailyProfit')}</h1>
+            <p className="text-muted-foreground text-sm">{t('planillaSubtitle')}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <a href={`/api/protected/reports/profit-pdf${exportQuery}`} target="_blank" rel="noreferrer">
+              <Download className="mr-1 h-4 w-4" />
+              PDF
+            </a>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <a href={`/api/protected/reports/profit-excel${exportQuery}`}>
+              <FileSpreadsheet className="mr-1 h-4 w-4" />
+              Excel
+            </a>
+          </Button>
+        </div>
+      </div>
+
+      <div className="bg-card rounded-xl border p-4 shadow-sm">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="planilla-from">{t('fromDate')}</Label>
+            <DateInput
+              id="planilla-from"
+              name="planillaFrom"
+              value={startDate}
+              onChange={setStartDate}
+              className="h-9 w-[150px]"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="planilla-to">{t('toDate')}</Label>
+            <DateInput
+              id="planilla-to"
+              name="planillaTo"
+              value={endDate}
+              onChange={setEndDate}
+              className="h-9 w-[150px]"
+            />
+          </div>
+          <Button
+            size="sm"
+            className="h-9"
+            onClick={apply}
+            disabled={loading || startDate > endDate}
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : t('apply')}
+          </Button>
+          <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+            <Search className="text-muted-foreground pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('searchPlaceholder')}
+              className="h-9 pl-8 text-sm"
+            />
+          </div>
+          <Select
+            value={statusFilter}
+            onValueChange={(value) => setStatusFilter(value as StatusFilter)}
+          >
+            <SelectTrigger className="h-9 w-[150px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('allStatuses')}</SelectItem>
+              <SelectItem value="pending">{t('pending')}</SelectItem>
+              <SelectItem value="partial">{t('partial')}</SelectItem>
+              <SelectItem value="paid">{t('paidStatus')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="h-9 gap-1.5">
+                <Columns3 className="h-4 w-4" />
+                {t('columns')}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-64 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">{t('showColumns')}</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setHiddenColumns(new Set())}
+                >
+                  {t('allColumns')}
+                </Button>
+              </div>
+              <div className="max-h-72 space-y-1 overflow-y-auto">
+                {allColumns.map((column) => (
+                  <label
+                    key={column.key}
+                    className="hover:bg-muted/60 flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-xs"
+                  >
+                    <Checkbox
+                      checked={!hiddenColumns.has(column.key)}
+                      onCheckedChange={(checked) => toggleColumn(column.key, checked === true)}
+                    />
+                    <span className="truncate">{column.label}</span>
+                  </label>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-9 w-9 p-0"
+            onClick={apply}
+            disabled={loading}
+            aria-label={t('loading')}
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4" />
+            )}
+          </Button>
+        </div>
+      </div>
+
+      <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
+        {loading && jobs.length === 0 ? (
+          <div className="flex items-center justify-center p-12">
+            <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
+          </div>
+        ) : model.days.length === 0 ? (
+          <div className="text-muted-foreground p-10 text-center text-sm">{t('planillaEmpty')}</div>
+        ) : (
+          <>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full table-fixed border-collapse text-[11px]">
+              <colgroup>
+                {visibleColumns.map((column) => (
+                  <col key={column.key} style={{ width: `${totalWeight > 0 ? (column.weight / totalWeight) * 100 : 0}%` }} />
+                ))}
+              </colgroup>
+              <thead>
+                <tr className="bg-muted/50">
+                  {visibleColumns
+                    .filter((column) => !column.key.startsWith('recipient:'))
+                    .map((column) => (
+                      <th
+                        key={column.key}
+                        rowSpan={hasRecipients ? 2 : 1}
+                        className="border-border/80 border px-1.5 py-1.5 text-center text-[10px] leading-tight font-semibold"
+                      >
+                        {column.label}
+                      </th>
+                    ))}
+                  {hasRecipients && (
+                    <th
+                      colSpan={visibleRecipients.length}
+                      className="border-border/80 border bg-sky-500/10 px-2 py-1.5 text-center text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                    >
+                      {t('cash')}
+                    </th>
+                  )}
+                </tr>
+                {hasRecipients && (
+                  <tr className="bg-muted/50">
+                    {visibleRecipients.map((recipient) => (
+                      <th
+                        key={`recipient-head-${recipient.name}`}
+                        className="border-border/80 border bg-sky-500/5 px-1.5 py-1.5 text-center text-[10px] leading-tight font-medium text-sky-700 dark:text-sky-300"
+                      >
+                        {recipient.name}
+                      </th>
+                    ))}
+                  </tr>
+                )}
+              </thead>
+              <tbody>
+                {model.days.map((day) => (
+                  <DayRows
+                    key={`${day.dateLabel}-${day.dayLabel}`}
+                    day={day}
+                    visibleColumns={visibleColumns}
+                  />
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-muted/70 border-t-2">
+                  {visibleColumns.map((column, index) => {
+                    if (column.key.startsWith('recipient:')) {
+                      const recipientIndex = Number(column.key.split(':')[1])
+                      return (
+                        <td
+                          key={column.key}
+                          className="border-border/80 border px-2 py-2 text-right font-semibold tabular-nums"
+                        >
+                          {model.totals.payments[recipientIndex] || ''}
+                        </td>
+                      )
+                    }
+                    if (column.key === 'utility') {
+                      return (
+                        <td
+                          key={column.key}
+                          className="border-border/80 border px-2 py-2 text-right font-semibold tabular-nums"
+                        >
+                          {model.totals.utility}
+                        </td>
+                      )
+                    }
+                    if (column.key === 'amount') {
+                      return (
+                        <td
+                          key={column.key}
+                          className="border-border/80 border px-2 py-2 text-right font-semibold tabular-nums"
+                        >
+                          {model.totals.amount}
+                        </td>
+                      )
+                    }
+                    if (column.key === 'paid') {
+                      return (
+                        <td
+                          key={column.key}
+                          className={cn(
+                            'border-border/80 border px-2 py-2 text-right font-semibold tabular-nums',
+                            hasAnyPaid && 'text-emerald-700 dark:text-emerald-300'
+                          )}
+                        >
+                          {model.totals.paid}
+                        </td>
+                      )
+                    }
+                    if (column.key === 'credit') {
+                      return (
+                        <td
+                          key={column.key}
+                          className={cn(
+                            'border-border/80 border px-2 py-2 text-right font-semibold tabular-nums',
+                            hasAnyCredit &&
+                              'bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                          )}
+                        >
+                          {model.totals.credit}
+                        </td>
+                      )
+                    }
+                    return (
+                      <td
+                        key={column.key}
+                        className="border-border/80 border px-2 py-2 font-semibold"
+                      >
+                        {index === 0 ? t('totals') : ''}
+                      </td>
+                    )
+                  })}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div className="divide-y md:hidden">
+            {model.days.map((day) => (
+              <div key={`${day.dateLabel}-${day.dayLabel}`}>
+                <div className="border-l-2 border-sky-500/70 bg-muted/40 px-3 py-2 text-[11px] font-semibold tracking-wide uppercase">
+                  {day.dayLabel} · {day.dateLabel}
+                </div>
+                {day.rows.map((row, rowIndex) => (
+                  <div
+                    key={`${row.orderNumber}-${rowIndex}`}
+                    className="space-y-2 border-b p-3 last:border-b-0"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        {!hiddenColumns.has('customer') && (
+                          <p className="truncate text-sm font-semibold">{row.customer}</p>
+                        )}
+                        {(!hiddenColumns.has('orderNumber') || !hiddenColumns.has('date')) && (
+                          <p className="text-muted-foreground text-[11px]">
+                            {[
+                              hiddenColumns.has('orderNumber') ? null : row.orderNumber,
+                              hiddenColumns.has('date') ? null : row.date || day.dateLabel,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                      {!hiddenColumns.has('status') && (
+                        <StatusBadge tone={row.statusTone} label={row.status} />
+                      )}
+                    </div>
+                    {!hiddenColumns.has('detail') && (
+                      <p className="whitespace-pre-line text-xs">{row.detail}</p>
+                    )}
+                    {!hiddenColumns.has('materials') && row.materials && (
+                      <p className="text-muted-foreground whitespace-pre-line text-[11px]">
+                        {row.materials}
+                      </p>
+                    )}
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                      {!hiddenColumns.has('pu') && (
+                        <MobileField label={t('planillaPu')} value={row.pu} />
+                      )}
+                      {!hiddenColumns.has('pm') && (
+                        <MobileField label={t('planillaPm')} value={row.pm || '-'} />
+                      )}
+                      {!hiddenColumns.has('utility') && (
+                        <MobileField label={t('utility')} value={row.utility} />
+                      )}
+                      {!hiddenColumns.has('amount') && (
+                        <MobileField label={t('workAmount')} value={row.amount} />
+                      )}
+                      {!hiddenColumns.has('paid') && (
+                        <MobileField label={t('paid')} value={row.paid || '-'} />
+                      )}
+                      {!hiddenColumns.has('credit') && (
+                        <MobileField label={t('credit')} value={row.credit || '-'} />
+                      )}
+                    </div>
+                    {visibleRecipients.length > 0 && (
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t pt-2 text-xs">
+                        {visibleRecipients.map((recipient) => {
+                          const index = Number(recipient.key.split(':')[1])
+                          const value = row.payments[index]
+                          return value ? (
+                            <span key={recipient.key}>
+                              <span className="text-muted-foreground">{recipient.name}:</span>{' '}
+                              {value}
+                            </span>
+                          ) : null
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ))}
+            <div className="bg-muted/40 p-3">
+              <p className="mb-2 text-[11px] font-semibold tracking-wide uppercase">
+                {t('totals')}
+              </p>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                {!hiddenColumns.has('utility') && (
+                  <MobileField label={t('utility')} value={model.totals.utility} />
+                )}
+                {!hiddenColumns.has('amount') && (
+                  <MobileField label={t('workAmount')} value={model.totals.amount} />
+                )}
+                {!hiddenColumns.has('paid') && (
+                  <MobileField label={t('paid')} value={model.totals.paid} />
+                )}
+                {!hiddenColumns.has('credit') && (
+                  <MobileField label={t('credit')} value={model.totals.credit} />
+                )}
+              </div>
+            </div>
+          </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function recipientsFor(recipients: string[], hidden: Set<string>) {
+  return recipients
+    .map((name, index) => ({ name, key: `recipient:${index}` }))
+    .filter((recipient) => !hidden.has(recipient.key))
+}
+
+function DayRows({
+  day,
+  visibleColumns,
+}: {
+  day: ProfitPlanillaDay
+  visibleColumns: Column[]
+}) {
+  return (
+    <>
+      <tr className="bg-muted/40">
+        <td
+          colSpan={visibleColumns.length}
+          className="border-border/80 border border-l-2 border-l-sky-500/70 px-2 py-1.5 text-[11px] font-semibold tracking-wide uppercase"
+        >
+          {day.dayLabel} · {day.dateLabel}
+        </td>
+      </tr>
+      {day.rows.map((row, rowIndex) => (
+        <tr key={`${row.orderNumber}-${rowIndex}`} className="hover:bg-muted/30 align-top">
+          {visibleColumns.map((column) => (
+            <PlanillaCell
+              key={column.key}
+              column={column}
+              row={row}
+            />
+          ))}
+        </tr>
+      ))}
+    </>
+  )
+}
+
+function PlanillaCell({
+  column,
+  row,
+}: {
+  column: Column
+  row: ProfitPlanillaRow
+}) {
+  if (column.key.startsWith('recipient:')) {
+    const index = Number(column.key.split(':')[1])
+    return (
+      <td className="border-border/80 border px-2 py-1.5 text-right tabular-nums">
+        {row.payments[index] || ''}
+      </td>
+    )
+  }
+
+  const value =
+    column.key === 'status' ? (
+      <StatusBadge tone={row.statusTone} label={row.status} />
+    ) : (
+      row[column.key as BaseColumnKey] || ''
+    )
+
+  return (
+    <td
+      className={cn(
+        'border-border/80 border px-2 py-1.5',
+        column.align === 'right' && 'text-right tabular-nums',
+        column.align === 'center' && 'text-center',
+        column.key === 'credit' && row.credit
+          ? 'bg-rose-500/10 font-medium text-rose-700 dark:text-rose-300'
+          : '',
+        (column.key === 'detail' || column.key === 'materials') && 'whitespace-pre-line',
+        column.key === 'status' && 'whitespace-nowrap',
+        column.key === 'paid' && row.paid && 'font-medium text-emerald-700 dark:text-emerald-300',
+        column.key === 'utility' &&
+          row.utility.trim().startsWith('-') &&
+          'text-rose-700 dark:text-rose-300'
+      )}
+    >
+      {value}
+    </td>
+  )
+}
+
+function StatusBadge({
+  tone,
+  label,
+}: {
+  tone: 'pending' | 'partial' | 'paid'
+  label: string
+}) {
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        'rounded px-1.5 py-0 text-[10px] font-semibold',
+        tone === 'paid'
+          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : tone === 'partial'
+            ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+            : 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+      )}
+    >
+      {label}
+    </Badge>
+  )
+}
+
+
+
+function MobileField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="text-right font-medium tabular-nums">{value}</span>
+    </div>
+  )
+}
+
+
+
+
+
+
+

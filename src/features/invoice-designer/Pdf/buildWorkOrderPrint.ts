@@ -178,6 +178,9 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
   const gross = (value: number) => (taxInclusive ? value : value * (1 + taxRate / 100))
   const shown = linesInclTax ? gross : net
 
+  // A line marked not to print stays in the job's totals; the checkbox only
+  // controls what the customer sees on this sheet.
+  const printableParts = data.partItems.filter((p) => p.showInPdf !== false)
   const partsSubtotal = data.partItems.reduce((sum, p) => sum + p.total, 0)
   const laborSubtotal = data.laborItems.reduce((sum, l) => sum + l.total, 0)
   const computedSubtotal = partsSubtotal + laborSubtotal
@@ -275,7 +278,7 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
       price: money(shown(l.rate)),
       total: money(shown(l.total)),
     })),
-    ...data.partItems.map((p, i) => ({
+    ...printableParts.map((p, i) => ({
       n: String(data.laborItems.length + i + 1),
       qty: formatQuantity(p.quantity, p.unit),
       unit: p.unit || '',
@@ -285,7 +288,7 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
       total: money(shown(p.total)),
     })),
   ]
-  const parts: DocumentData['parts'] = data.partItems.map((p) => ({
+  const parts: DocumentData['parts'] = printableParts.map((p) => ({
     ref: p.partNumber || '-',
     desc: p.name,
     qty: formatQuantity(p.quantity, p.unit),
@@ -503,3 +506,4 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
 
   return buildDocumentSpec(layout, theme, documentData)
 }
+

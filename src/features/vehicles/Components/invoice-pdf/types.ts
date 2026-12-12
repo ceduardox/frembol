@@ -72,6 +72,8 @@ export interface InvoiceData {
     category?: string | null
     unitPrice: number
     total: number
+    /** False hides the line from the printed work order and invoice. */
+    showInPdf?: boolean
   }[]
   laborItems: {
     description: string

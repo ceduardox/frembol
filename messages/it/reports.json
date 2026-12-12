@@ -16,7 +16,8 @@
     "techniciansOverview": "Panoramica",
     "clockedTime": "Tempo registrato",
     "profit": "Profitability",
-    "purchases": "Purchases"
+    "purchases": "Purchases",
+    "selectReport": "Select report"
   },
   "dateRange": {
     "to": "a",

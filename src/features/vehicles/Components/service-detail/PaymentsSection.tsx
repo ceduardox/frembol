@@ -14,7 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Check, CreditCard, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Camera, Check, CreditCard, FileText, Loader2, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFormatCurrency } from '@/components/currency-settings-context'
 import { useFormatDate } from '@/lib/use-format-date'
@@ -37,10 +38,18 @@ interface PaymentsSectionProps {
     method: string
     note?: string
     receivedBy?: string
+    receiptUrl?: string
   }) => Promise<boolean>
   onUpdatePayment: (
     id: string,
-    data: { amount: number; date: string; method: string; note?: string; receivedBy?: string }
+    data: {
+      amount: number
+      date: string
+      method: string
+      note?: string
+      receivedBy?: string
+      receiptUrl?: string
+    }
   ) => Promise<boolean>
   onDeletePayment: (id: string) => void
   onTogglePaid: () => void
@@ -87,10 +96,14 @@ export function PaymentsSection({
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentNote, setPaymentNote] = useState('')
   const [paymentReceivedBy, setPaymentReceivedBy] = useState('')
+  const [paymentReceiptUrl, setPaymentReceiptUrl] = useState('')
+  const [uploadingReceipt, setUploadingReceipt] = useState(false)
   const [recipients, setRecipients] = useState<{ id: string; name: string }[]>([])
   const { formatDate } = useFormatDate()
   const formRef = useRef<HTMLDivElement>(null)
   const sectionRef = useRef<HTMLDivElement>(null)
+  const receiptFileRef = useRef<HTMLInputElement>(null)
+  const receiptCameraRef = useRef<HTMLInputElement>(null)
   const paidInFull = displayTotal > 0 && balanceDue <= 0.005
 
   useEffect(() => {
@@ -110,6 +123,7 @@ export function PaymentsSection({
     setPaymentMethod('other')
     setPaymentNote('')
     setPaymentReceivedBy('')
+    setPaymentReceiptUrl('')
     setShowForm(true)
     // After the form has been drawn, so the view lands on it and not above it.
     requestAnimationFrame(() => {
@@ -125,6 +139,7 @@ export function PaymentsSection({
     setPaymentMethod('other')
     setPaymentNote('')
     setPaymentReceivedBy('')
+    setPaymentReceiptUrl('')
     setShowForm(true)
   }
 
@@ -135,12 +150,43 @@ export function PaymentsSection({
     setPaymentMethod(payment.method)
     setPaymentNote(payment.note ?? '')
     setPaymentReceivedBy(payment.receivedBy ?? '')
+    setPaymentReceiptUrl(payment.receiptUrl ?? '')
     setShowForm(true)
   }
 
   const closeForm = () => {
     setShowForm(false)
     setEditing(null)
+  }
+
+  const uploadReceipt = async (file: File) => {
+    setUploadingReceipt(true)
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const response = await fetch('/api/protected/upload/service-files', {
+        method: 'POST',
+        body,
+      })
+      if (!response.ok) {
+        const error = await response.json().catch(() => null)
+        toast.error(error?.error || t('receiptUploadFailed'))
+        return
+      }
+      const data = (await response.json()) as { url: string }
+      setPaymentReceiptUrl(data.url)
+    } catch {
+      toast.error(t('receiptUploadFailed'))
+    } finally {
+      setUploadingReceipt(false)
+    }
+  }
+
+  const handleReceiptFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    await uploadReceipt(file)
   }
 
   const handleSubmit = async () => {
@@ -152,6 +198,7 @@ export function PaymentsSection({
       method: paymentMethod,
       note: paymentNote || undefined,
       receivedBy: paymentReceivedBy || undefined,
+      receiptUrl: paymentReceiptUrl || undefined,
     }
     const success = editing
       ? await onUpdatePayment(editing.id, payload)
@@ -163,6 +210,7 @@ export function PaymentsSection({
       setPaymentNote('')
       setPaymentMethod('other')
       setPaymentReceivedBy('')
+      setPaymentReceiptUrl('')
     }
   }
 
@@ -254,6 +302,76 @@ export function PaymentsSection({
             onChange={(e) => setPaymentNote(e.target.value)}
           />
         </div>
+        <div className="space-y-1 sm:col-span-2">
+          <Label className="text-xs">{t('receipt')}</Label>
+          <input
+            ref={receiptFileRef}
+            type="file"
+            accept="image/*,application/pdf"
+            className="hidden"
+            onChange={handleReceiptFile}
+          />
+          <input
+            ref={receiptCameraRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={handleReceiptFile}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={uploadingReceipt}
+              onClick={() => receiptFileRef.current?.click()}
+            >
+              {uploadingReceipt ? (
+                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Upload className="mr-1 h-3.5 w-3.5" />
+              )}
+              {t('uploadFile')}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-8"
+              disabled={uploadingReceipt}
+              onClick={() => receiptCameraRef.current?.click()}
+            >
+              <Camera className="mr-1 h-3.5 w-3.5" />
+              {t('takePhoto')}
+            </Button>
+            {paymentReceiptUrl && (
+              <>
+                <a
+                  href={paymentReceiptUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  {t('viewReceipt')}
+                </a>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive h-8"
+                  onClick={() => setPaymentReceiptUrl('')}
+                >
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  {t('removeReceipt')}
+                </Button>
+              </>
+            )}
+          </div>
+          <p className="text-muted-foreground text-[11px]">{t('receiptHint')}</p>
+        </div>
       </div>
       <div className="flex gap-2">
         <Button type="button" size="sm" disabled={paymentLoading} onClick={handleSubmit}>
@@ -316,6 +434,17 @@ export function PaymentsSection({
                   <span className="font-mono font-medium tabular-nums">
                     {formatCurrency(-payment.amount, currencyCode)}
                   </span>
+                  {payment.receiptUrl && (
+                    <a
+                      href={payment.receiptUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-current opacity-60 hover:opacity-100"
+                      title={t('viewReceipt')}
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                    </a>
+                  )}
                    <Button
                     type="button"
                     variant="ghost"
@@ -519,4 +648,6 @@ export function PaymentsSection({
     </TooltipProvider>
   )
 }
+
+
 

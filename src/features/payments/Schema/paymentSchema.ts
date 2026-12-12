@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { optionalUploadUrlSchema } from '@/lib/upload-url'
 
 export const createPaymentSchema = z.object({
   serviceRecordId: z.string(),
@@ -7,6 +8,7 @@ export const createPaymentSchema = z.object({
   method: z.enum(['cash', 'card', 'transfer', 'qr', 'other']).default('other'),
   note: z.string().optional(),
   receivedBy: z.string().trim().max(120).optional(),
+  receiptUrl: optionalUploadUrlSchema.optional(),
 })
 
 export const updatePaymentSchema = z.object({
@@ -16,6 +18,8 @@ export const updatePaymentSchema = z.object({
   method: z.enum(['cash', 'card', 'transfer', 'qr', 'other']).default('other'),
   note: z.string().optional(),
   receivedBy: z.string().trim().max(120).optional(),
+  receiptUrl: optionalUploadUrlSchema.optional(),
 })
 
 export type CreatePaymentInput = z.infer<typeof createPaymentSchema>
+

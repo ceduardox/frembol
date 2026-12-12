@@ -1,4 +1,4 @@
-﻿import { resolveCurrencyCode, resolveCurrencyFormat } from '@/lib/currencies'
+import { resolveCurrencyCode, resolveCurrencyFormat } from '@/lib/currencies'
 import { DEFAULT_DATE_FORMAT, formatCurrency, formatDateForPdf } from '@/lib/format'
 import { documentLaborLines, isShopFeeLine } from '@/features/settings/Lib/shopFee'
 import { formatQuantity } from '@/lib/format-quantity'
@@ -167,6 +167,8 @@ export function buildInvoicePrintSpec(input: InvoicePrintInput): DocumentSpec {
   const gross = (value: number) => (taxInclusive ? value : value * (1 + taxRate / 100))
   const shown = linesInclTax ? gross : net
 
+  // Hidden lines stay in the job's totals; this only changes the document.
+  const printableParts = data.partItems.filter((p) => p.showInPdf !== false)
   const partsSubtotal = data.partItems.reduce((sum, p) => sum + p.total, 0)
   const laborSubtotal = data.laborItems.reduce((sum, l) => sum + l.total, 0)
   const computedSubtotal = partsSubtotal + laborSubtotal
@@ -283,7 +285,7 @@ export function buildInvoicePrintSpec(input: InvoicePrintInput): DocumentSpec {
       total: money(shown(l.total)),
       group: LABOR_GROUP,
     })),
-    ...data.partItems.map((p, i) => ({
+    ...printableParts.map((p, i) => ({
       n: String(data.laborItems.length + i + 1),
       qty: formatQuantity(p.quantity, p.unit),
       unit: p.unit || '',
@@ -295,7 +297,7 @@ export function buildInvoicePrintSpec(input: InvoicePrintInput): DocumentSpec {
     })),
   ]
 
-  const parts: DocumentData['parts'] = data.partItems.map((p) => ({
+  const parts: DocumentData['parts'] = printableParts.map((p) => ({
     ref: p.partNumber || '-',
     desc: p.name,
     qty: formatQuantity(p.quantity, p.unit),
@@ -305,7 +307,7 @@ export function buildInvoicePrintSpec(input: InvoicePrintInput): DocumentSpec {
   }))
 
   const lineGroups = lineGroupsFor({
-    parts: data.partItems,
+    parts: printableParts,
     labor: data.laborItems,
     labels,
     shown,
@@ -553,3 +555,4 @@ export function buildInvoicePrintSpec(input: InvoicePrintInput): DocumentSpec {
 
   return buildDocumentSpec(layout, theme, documentData)
 }
+

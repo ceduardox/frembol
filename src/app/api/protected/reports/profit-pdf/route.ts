@@ -7,15 +7,11 @@ import { getAuthContext } from '@/lib/get-auth-context'
 import { resolveWorkshopLocale } from '@/i18n/locale-from-request'
 import { formatCurrency, formatDateForPdf } from '@/lib/format'
 import { resolveCurrencyCode, resolveCurrencyFormat } from '@/lib/currencies'
-import { getDailyProfitReport, getJobProfitReport } from '@/features/salaries/Actions/profitActions'
+import { getJobProfitReport } from '@/features/salaries/Actions/profitActions'
 import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
-import {
-  DailyProfitPdf,
-  type DailyProfitPdfJob,
-  type DailyProfitPdfOrder,
-  type DailyProfitPdfMaterial,
-  type DailyProfitPdfRow,
-} from '@/features/salaries/Pdf/DailyProfitPdf'
+import { buildPlanillaModel } from '@/features/salaries/Lib/planilla'
+import { ProfitPlanillaPdf } from '@/features/salaries/Pdf/ProfitPlanillaPdf'
+
 
 export async function GET(request: Request) {
   const ctx = await getAuthContext()
@@ -32,12 +28,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Invalid date range' }, { status: 400 })
   }
 
-  const result = await getDailyProfitReport({ startDate: from, endDate: to })
-  if (!result.success || !result.data) {
-    return NextResponse.json({ error: result.error || 'Report unavailable' }, { status: 400 })
-  }
-
-  const [settings, locale] = await Promise.all([
+  const [settings, locale, recipientsSetting, jobsResult] = await Promise.all([
     db.appSetting.findMany({
       where: {
         organizationId: ctx.organizationId,
@@ -56,131 +47,73 @@ export async function GET(request: Request) {
       select: { key: true, value: true },
     }),
     resolveWorkshopLocale(),
+    db.paymentRecipient.findMany({
+      where: { organizationId: ctx.organizationId, isActive: true },
+      select: { name: true },
+      orderBy: { name: 'asc' },
+    }),
+    getJobProfitReport({ startDate: from, endDate: to }),
   ])
+
+  if (!jobsResult.success || !jobsResult.data) {
+    return NextResponse.json({ error: 'Report unavailable' }, { status: 400 })
+  }
+
   const settingsMap = Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))
+  const currencyCode = resolveCurrencyCode(settingsMap['workshop.currencyCode'])
+  const currencyFormat = resolveCurrencyFormat(settingsMap['workshop.currencyFormat'])
   const t = await getTranslations({ locale, namespace: 'common.salaries' })
-  const money = (value: number) =>
-    formatCurrency(
-      value,
-      resolveCurrencyCode(settingsMap['workshop.currencyCode']),
-      resolveCurrencyFormat(settingsMap['workshop.currencyFormat'])
-    )
+  const money = (value: number) => formatCurrency(value, currencyCode, currencyFormat)
   const date = (value: string) =>
     formatDateForPdf(
-      `${value}T12:00:00`,
+      `${value.slice(0, 10)}T12:00:00`,
       settingsMap['workshop.dateFormat'],
       settingsMap['workshop.timezone']
     )
-  const rows: DailyProfitPdfRow[] = result.data.days.map((day) => ({
-    date: date(day.date),
-    jobs: day.jobs.length,
-    revenue: money(day.revenue),
-    materials: money(day.partsCost),
-    materialsDetail: day.jobs
-      .flatMap((job) =>
-        job.parts.map(
-          (part) =>
-            `${part.name} ×${part.quantity} = ${money(part.unitCost * part.quantity)}`
-        )
-      )
-      .join('; '),
-    salaries: money(day.salaryCost),
-    utility: money(day.utility),
-  }))
 
-  const detailedJobs: DailyProfitPdfJob[] = result.data.days.flatMap((day) =>
-    day.jobs.map((job) => ({
-      date: date(day.date),
-      orderNumber: job.orderNumber,
-      customer: job.customer,
-      materials: job.materials,
-      revenue: money(job.revenue),
-      materialsCost: money(job.partsCost),
-    }))
-  )
+  const model = buildPlanillaModel(jobsResult.data.rows, {
+    configuredRecipients: recipientsSetting.map((recipient) => recipient.name),
+    unassignedLabel: t('unassigned'),
+    money,
+    date,
+    dayLabel: (isoDate) =>
+      new Intl.DateTimeFormat(locale, { weekday: 'long' })
+        .format(new Date(`${isoDate}T12:00:00`))
+        .toUpperCase(),
+    statusLabel: (tone) =>
+      t(tone === 'paid' ? 'paidStatus' : tone === 'partial' ? 'partial' : 'pending'),
+  })
 
-  const materials: DailyProfitPdfMaterial[] = result.data.days.flatMap((day) =>
-    day.jobs.flatMap((job) =>
-      job.parts.map((part) => ({
-        date: date(day.date),
-        orderNumber: job.orderNumber,
-        customer: job.customer,
-        name: part.name,
-        quantity: part.quantity,
-        unitCost: money(part.unitCost),
-        totalCost: money(part.unitCost * part.quantity),
-      }))
-    )
-  )
-
-  const jobsResult = await getJobProfitReport({ startDate: from, endDate: to })
-  const orders: DailyProfitPdfOrder[] =
-    jobsResult.success && jobsResult.data
-      ? jobsResult.data.rows.map((job) => ({
-          date: date(job.date),
-          orderNumber: job.orderNumber,
-          customer: job.customer,
-          vehicle: job.vehicle,
-          detail: job.title,
-          materials: job.parts
-            .map(
-              (part) =>
-                `${part.name} ×${part.quantity} (${money(part.unitCost)} c/u = ${money(part.unitCost * part.quantity)})`
-            )
-            .join('; '),
-          pu: job.labor.length ? job.labor.map((line) => money(line.rate)).join(' / ') : '—',
-          materialsCost: money(job.partsCost),
-          workAmount: money(job.workAmount),
-          paid: money(job.paid),
-          credit: money(job.credit),
-          utility: money(job.utility),
-          receivedBy: job.receivedBy || '—',
-        }))
-      : []
-
-  const element = React.createElement(DailyProfitPdf, {
+  const element = React.createElement(ProfitPlanillaPdf, {
     workshopName: settingsMap['workshop.name'] || 'Frembol',
-    workshopAddress: settingsMap['workshop.address'] || '',
-    workshopPhone: settingsMap['workshop.phone'] || '',
     rangeLabel: `${date(from)} - ${date(to)}`,
     generatedLabel: date(todayIso()),
-    rows,
-    detailedJobs,
-    materials,
-    orders,
-    totals: {
-      revenue: money(result.data.totals.revenue),
-      materials: money(result.data.totals.partsCost),
-      salaries: money(result.data.totals.salaryCost),
-      utility: money(result.data.totals.utility),
-    },
+    days: model.days,
+    recipients: model.recipients,
+    totals: model.totals,
     labels: {
-      title: t('dailyProfit'),
-      subtitle: t('dailyProfitSubtitle'),
+      title: t('planillaTitle'),
+      subtitle: t('planillaSubtitle'),
       date: t('date'),
-      jobs: t('jobs'),
-      revenue: t('cobro'),
+      customer: t('customer'),
+      detail: t('detail'),
+      pu: t('planillaPu'),
       materials: t('materials'),
-      salaries: t('salaries'),
+      pm: t('planillaPm'),
       utility: t('utility'),
+      orderNumber: t('orderNumber'),
+      amount: t('workAmount'),
+      paid: t('paid'),
+      credit: t('credit'),
+      status: t('status'),
+      cash: t('cash'),
       totals: t('totals'),
       generated: t('generated'),
       footer: t('historyFooter'),
-      customer: t('customer'),
-      materialsDetail: t('materialsDetail'),
-      materialsCost: t('pm'),
-      orderNumber: t('orderNumber'),
-      quantity: t('quantity'),
-      unitCost: t('unitCost'),
-      totalCost: t('totalCost'),
-      vehicle: t('vehicle'),
-      detail: t('detail'),
-      pu: t('pu'),
-      workAmount: t('workAmount'),
-      paid: t('paid'),
-      credit: t('credit'),
-      receivedBy: t('receivedBy'),
-      ordersTitle: t('ordersTitle'),
+      empty: t('planillaEmpty'),
+      pending: t('pending'),
+      partial: t('partial'),
+      paidStatus: t('paidStatus'),
     },
   })
 
@@ -189,7 +122,7 @@ export async function GET(request: Request) {
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="rentabilidad-${from}-${to}.pdf"`,
+      'Content-Disposition': `inline; filename="planilla-${from}-${to}.pdf"`,
       'Cache-Control': 'no-store, max-age=0, must-revalidate',
     },
   })

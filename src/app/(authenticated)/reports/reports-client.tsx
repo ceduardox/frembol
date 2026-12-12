@@ -928,56 +928,63 @@ export default function ReportsClient({
     <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
       {/* Tab bar */}
       <div className="space-y-3">
-        <TabsList className="h-auto max-w-full justify-start overflow-x-auto md:flex-wrap">
-          <TabsTrigger value="financial" className="gap-1.5">
-            <Landmark className="h-4 w-4" />
-            {t('tabs.financial')}
-          </TabsTrigger>
-          <TabsTrigger value="profit" className="gap-1.5">
-            <TrendingUp className="h-4 w-4" />
-            {t('tabs.profit')}
-          </TabsTrigger>
-          <TabsTrigger value="services" className="gap-1.5">
-            <BarChart3 className="h-4 w-4" />
-            {t('tabs.services')}
-          </TabsTrigger>
-          <TabsTrigger value="vehicles" className="gap-1.5">
-            <Car className="h-4 w-4" />
-            {t('tabs.vehicles')}
-          </TabsTrigger>
-          <TabsTrigger value="customers" className="gap-1.5">
-            <Users className="h-4 w-4" />
-            {t('tabs.customers')}
-          </TabsTrigger>
-          <TabsTrigger value="inventory" className="gap-1.5">
-            <Package className="h-4 w-4" />
-            {t('tabs.inventory')}
-          </TabsTrigger>
-          <TabsTrigger value="technicians" className="gap-1.5">
-            <Wrench className="h-4 w-4" />
-            {t('tabs.technicians')}
-          </TabsTrigger>
-          <TabsTrigger value="parts" className="gap-1.5">
-            <Cog className="h-4 w-4" />
-            {t('tabs.parts')}
-          </TabsTrigger>
-          <TabsTrigger value="purchases" className="gap-1.5">
-            <ShoppingCart className="h-4 w-4" />
-            {t('tabs.purchases')}
-          </TabsTrigger>
-          <TabsTrigger value="job-analytics" className="gap-1.5">
-            <CalendarDays className="h-4 w-4" />
-            {t('tabs.jobAnalytics')}
-          </TabsTrigger>
-          <TabsTrigger value="retention" className="gap-1.5">
-            <UserCheck className="h-4 w-4" />
-            {t('tabs.retention')}
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Date range and actions */}
-        <div className="flex items-center gap-2 flex-wrap justify-end">
-          {showDateRange && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <Select value={activeTab} onValueChange={handleTabChange}>
+            <SelectTrigger
+              className="h-9 w-full gap-2 text-sm sm:w-64"
+              aria-label={t('tabs.selectReport')}
+            >
+              <BarChart3 className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="start">
+              <SelectItem value="financial">
+                <Landmark className="h-4 w-4" />
+                {t('tabs.financial')}
+              </SelectItem>
+              <SelectItem value="profit">
+                <TrendingUp className="h-4 w-4" />
+                {t('tabs.profit')}
+              </SelectItem>
+              <SelectItem value="services">
+                <BarChart3 className="h-4 w-4" />
+                {t('tabs.services')}
+              </SelectItem>
+              <SelectItem value="vehicles">
+                <Car className="h-4 w-4" />
+                {t('tabs.vehicles')}
+              </SelectItem>
+              <SelectItem value="customers">
+                <Users className="h-4 w-4" />
+                {t('tabs.customers')}
+              </SelectItem>
+              <SelectItem value="inventory">
+                <Package className="h-4 w-4" />
+                {t('tabs.inventory')}
+              </SelectItem>
+              <SelectItem value="technicians">
+                <Wrench className="h-4 w-4" />
+                {t('tabs.technicians')}
+              </SelectItem>
+              <SelectItem value="parts">
+                <Cog className="h-4 w-4" />
+                {t('tabs.parts')}
+              </SelectItem>
+              <SelectItem value="purchases">
+                <ShoppingCart className="h-4 w-4" />
+                {t('tabs.purchases')}
+              </SelectItem>
+              <SelectItem value="job-analytics">
+                <CalendarDays className="h-4 w-4" />
+                {t('tabs.jobAnalytics')}
+              </SelectItem>
+              <SelectItem value="retention">
+                <UserCheck className="h-4 w-4" />
+                {t('tabs.retention')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="flex items-center gap-2 flex-wrap justify-end">          {showDateRange && (
             <Button
               variant={completedOnly ? 'default' : 'outline'}
               size="sm"
@@ -1203,6 +1210,7 @@ export default function ReportsClient({
               </Button>
             </>
           )}
+          </div>
         </div>
       </div>
 
@@ -2906,3 +2914,4 @@ function EmptyState({ message }: { message: string }) {
     </Card>
   )
 }
+

@@ -16,7 +16,8 @@
     "techniciansOverview": "Обзор",
     "clockedTime": "Учтённое время",
     "profit": "Profitability",
-    "purchases": "Purchases"
+    "purchases": "Purchases",
+    "selectReport": "Select report"
   },
   "dateRange": {
     "to": "до",

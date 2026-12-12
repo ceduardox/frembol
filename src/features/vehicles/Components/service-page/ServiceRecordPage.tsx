@@ -294,6 +294,7 @@ export async function ServiceRecordPage({
       // parts and inventory reconciliation restocks the "removed" part.
       inventoryPartId: p.inventoryPartId ?? undefined,
       receiptUrl: p.receiptUrl ?? '',
+      showInPdf: p.showInPdf ?? true,
     })),
     laborItems: shopFeeLinesLast(record.laborItems).map((l) => ({
       description: l.description,
@@ -491,3 +492,4 @@ export async function ServiceRecordPage({
     </div>
   )
 }
+

@@ -191,7 +191,10 @@
     "description": "Gestiona los repuestos del trabajo",
     "newPart": "Nueva",
     "helpCategory": "Grupo para ordenar y encontrar la pieza. Podés buscar o crear una nueva.",
-    "helpDelete": "Elimina esta pieza de la orden. No borra el inventario."
+    "helpDelete": "Elimina esta pieza de la orden. No borra el inventario.",
+    "showInPdf": "Mostrar en PDF",
+    "showInPdfShort": "PDF",
+    "showInPdfHelp": "Si lo desmarc?s, esta pieza no se imprime en la orden de trabajo ni en la factura. No cambia los totales."
   },
   "labor": {
     "title": "Mano de Obra",
@@ -326,7 +329,14 @@
     "failedUpdate": "Error al actualizar pago",
     "adjustPrice": "Ajustar precio de servicios",
     "receivedBy": "Recibido por",
-    "receivedByNone": "Sin especificar"
+    "receivedByNone": "Sin especificar",
+    "receipt": "Comprobante",
+    "uploadFile": "Subir archivo",
+    "takePhoto": "Tomar foto",
+    "receiptHint": "Foto o PDF del comprobante de pago.",
+    "viewReceipt": "Ver comprobante",
+    "removeReceipt": "Quitar",
+    "receiptUploadFailed": "No se pudo subir el comprobante"
   },
   "attachments": {
     "deleteTitle": "Eliminar Archivo",

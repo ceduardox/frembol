@@ -326,6 +326,7 @@ export function useServiceActions({
     method: string
     note?: string
     receivedBy?: string
+    receiptUrl?: string
   }) => {
     setPaymentLoading(true)
     const result = await createPayment({ serviceRecordId: record.id, ...data })
@@ -362,7 +363,14 @@ export function useServiceActions({
 
   const handleUpdatePayment = async (
     id: string,
-    data: { amount: number; date: string; method: string; note?: string; receivedBy?: string }
+    data: {
+      amount: number
+      date: string
+      method: string
+      note?: string
+      receivedBy?: string
+      receiptUrl?: string
+    }
   ) => {
     setPaymentLoading(true)
     const result = await updatePayment({ id, ...data })
@@ -425,3 +433,4 @@ export function useServiceActions({
     saveNow: formState.saveNow,
   }
 }
+

@@ -1,4 +1,4 @@
-﻿'use server'
+'use server'
 
 import { db } from '@/lib/db'
 import { concernStoryData } from '@/features/vehicles/Lib/concernStory'
@@ -562,6 +562,7 @@ export async function createServiceRecord(input: unknown) {
               markupPercent: p.markupPercent ?? 0,
               inventoryPartId: p.inventoryPartId || null,
               receiptUrl: p.receiptUrl || null,
+              showInPdf: p.showInPdf ?? true,
               serviceRecordId: created.id,
             })
           }
@@ -849,6 +850,7 @@ export async function updateServiceRecord(input: unknown) {
                 markupPercent: p.markupPercent ?? 0,
                 inventoryPartId: p.inventoryPartId || null,
                 receiptUrl: p.receiptUrl || null,
+                showInPdf: p.showInPdf ?? true,
                 serviceRecordId: id,
               })),
             })
@@ -1516,3 +1518,4 @@ export async function revokePublicLink(serviceRecordId: string) {
     }
   )
 }
+

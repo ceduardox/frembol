@@ -214,11 +214,13 @@ export async function getDailyProfitReport(input: unknown) {
 export interface JobProfitPart {
   id: string
   name: string
+  partNumber: string | null
   quantity: number
   unitCost: number
   unitPrice: number
   total: number
   inventoryPartId: string | null
+  showInPdf?: boolean
 }
 
 export interface JobProfitLabor {
@@ -245,6 +247,7 @@ export interface JobProfitRow {
   vehicle: string
   title: string
   workAmount: number
+  laborAmount: number
   partsCost: number
   utility: number
   paid: number
@@ -301,11 +304,13 @@ export async function getJobProfitReport(input: unknown) {
           select: {
             id: true,
             name: true,
+            partNumber: true,
             quantity: true,
             unitCost: true,
             unitPrice: true,
             total: true,
             inventoryPartId: true,
+            showInPdf: true,
           },
         },
         laborItems: {
@@ -357,6 +362,7 @@ export async function getJobProfitReport(input: unknown) {
           : '',
         title: record.title,
         workAmount: round(workAmount),
+        laborAmount: round(laborRevenue),
         partsCost: round(partsCost),
         utility: round(workAmount - partsCost),
         paid: round(paid),
@@ -399,4 +405,5 @@ function addDaysIso(value: string, days: number) {
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
+
 

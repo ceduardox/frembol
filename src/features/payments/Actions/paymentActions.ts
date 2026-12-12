@@ -40,6 +40,7 @@ export async function createPayment(input: unknown) {
           date: toSafeWorkshopDate(data.date, await workshopTimeZone(organizationId)) ?? new Date(),
           method: data.method,
           note: data.note || null,
+          receiptUrl: data.receiptUrl || null,
           receivedBy,
         },
       })
@@ -132,6 +133,7 @@ export async function updatePayment(input: unknown) {
           date: toSafeWorkshopDate(data.date, await workshopTimeZone(organizationId)) ?? new Date(),
           method: data.method,
           note: data.note || null,
+          receiptUrl: data.receiptUrl || null,
           receivedBy,
         },
       })
@@ -250,4 +252,5 @@ export async function getPaidTotal(serviceRecordId: string) {
     }
   )
 }
+
 

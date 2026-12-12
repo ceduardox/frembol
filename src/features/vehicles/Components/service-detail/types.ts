@@ -1,4 +1,4 @@
-﻿import type { TireSetBannerData } from '@/features/tire-hotel/Components/TireSetBanner'
+import type { TireSetBannerData } from '@/features/tire-hotel/Components/TireSetBanner'
 
 export const statusColors: Record<string, string> = {
   pending: 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20',
@@ -147,6 +147,8 @@ export interface PartItem {
   category?: string | null
   unitPrice: number
   total: number
+  /** False hides the line from the printed work order and invoice. */
+  showInPdf?: boolean
 }
 
 export interface LaborItem {
@@ -176,6 +178,7 @@ export interface Payment {
   date: Date
   method: string
   note: string | null
+  receiptUrl?: string | null
   receivedBy: string | null
   createdAt: Date
 }
@@ -228,3 +231,4 @@ export function formatFileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
+

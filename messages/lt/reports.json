@@ -16,7 +16,8 @@
     "techniciansOverview": "Apžvalga",
     "clockedTime": "Užregistruotas laikas",
     "profit": "Profitability",
-    "purchases": "Purchases"
+    "purchases": "Purchases",
+    "selectReport": "Select report"
   },
   "dateRange": {
     "to": "iki",
