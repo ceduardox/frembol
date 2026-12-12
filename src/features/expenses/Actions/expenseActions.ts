@@ -4,10 +4,12 @@ import { revalidatePath } from 'next/cache'
 import { db } from '@/lib/db'
 import { PermissionAction, PermissionSubject } from '@/lib/permissions'
 import { withAuth } from '@/lib/with-auth'
+import { workshopTimeZone } from '@/lib/workshop-timezone'
+import { parseWorkshopDateTime, workshopDayRange } from '@/lib/workshop-datetime'
 import { createExpenseSchema, updateExpenseSchema } from '../Schema/expenseSchema'
 
-function atLocalNoon(value: string) {
-  const date = new Date(`${value}T12:00:00`)
+function atLocalNoon(value: string, timeZone: string) {
+  const date = parseWorkshopDateTime(`${value}T12:00`, timeZone)
   if (Number.isNaN(date.getTime())) throw new Error('Invalid date')
   return date
 }
@@ -15,20 +17,19 @@ function atLocalNoon(value: string) {
 export async function getExpenses(input?: { from?: string; to?: string }) {
   return withAuth(
     async ({ organizationId }) => {
-      const gte = input?.from ? new Date(`${input.from}T00:00:00`) : undefined
-      const lte = input?.to ? new Date(`${input.to}T23:59:59.999`) : undefined
+      const timeZone = await workshopTimeZone(organizationId)
+      const range =
+        input?.from || input?.to
+          ? workshopDayRange(input?.from, input?.to, timeZone, {
+              start: new Date(0),
+              end: new Date(),
+            })
+          : null
 
       const expenses = await db.expense.findMany({
         where: {
           organizationId,
-          ...(gte || lte
-            ? {
-                date: {
-                  ...(gte ? { gte } : {}),
-                  ...(lte ? { lte } : {}),
-                },
-              }
-            : {}),
+          ...(range ? { date: { gte: range.gte, lt: range.lt } } : {}),
         },
         orderBy: { date: 'desc' },
         take: 500,
@@ -65,7 +66,7 @@ export async function createExpense(input: unknown) {
           category: data.category,
           description: data.description || null,
           amount: data.amount,
-          date: atLocalNoon(data.date),
+          date: atLocalNoon(data.date, await workshopTimeZone(organizationId)),
           paymentMethod: data.paymentMethod || null,
           receiptUrl: data.receiptUrl || null,
         },
@@ -101,7 +102,9 @@ export async function updateExpense(input: unknown) {
           ...(data.category !== undefined ? { category: data.category } : {}),
           ...(data.description !== undefined ? { description: data.description || null } : {}),
           ...(data.amount !== undefined ? { amount: data.amount } : {}),
-          ...(data.date !== undefined ? { date: atLocalNoon(data.date) } : {}),
+          ...(data.date !== undefined
+            ? { date: atLocalNoon(data.date, await workshopTimeZone(organizationId)) }
+            : {}),
           ...(data.paymentMethod !== undefined
             ? { paymentMethod: data.paymentMethod || null }
             : {}),
@@ -142,4 +145,5 @@ export async function deleteExpense(id: string) {
     }
   )
 }
+
 

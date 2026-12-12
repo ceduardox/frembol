@@ -14,6 +14,14 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { DateInput } from '@/components/ui/date-input'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -29,6 +37,7 @@ import { useDateSettings } from '@/components/date-settings-context'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { getPaymentRecipients } from '@/features/payments/Actions/paymentRecipientActions'
+import { getExpenses } from '@/features/expenses/Actions/expenseActions'
 import {
   getJobProfitReport,
   type JobProfitRow,
@@ -38,9 +47,20 @@ import type {
   ProfitPlanillaDay,
   ProfitPlanillaRow,
 } from '@/features/salaries/Pdf/ProfitPlanillaPdf'
+import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
 import { addDaysIso, todayIso } from '@/features/salaries/Lib/salaryPeriod'
 
 type StatusFilter = 'all' | 'pending' | 'partial' | 'paid'
+
+type PeriodExpense = {
+  id: string
+  category: string
+  description: string | null
+  amount: number
+  date: string
+  paymentMethod: string | null
+  receiptUrl: string | null
+}
 
 type BaseColumnKey =
   | 'date'
@@ -50,6 +70,8 @@ type BaseColumnKey =
   | 'materials'
   | 'pm'
   | 'utility'
+  | 'expenses'
+  | 'expenseAmount'
   | 'orderNumber'
   | 'amount'
   | 'paid'
@@ -95,6 +117,7 @@ export function ProfitPlanillaClient({
   initialEnd?: string
 }) {
   const t = useTranslations('common.salaries')
+  const te = useTranslations('expenses')
   const locale = useLocale()
   const { dateFormat } = useDateSettings()
   const today = todayIso()
@@ -105,6 +128,9 @@ export function ProfitPlanillaClient({
   const [endDate, setEndDate] = useState(defaultEnd)
   const [jobs, setJobs] = useState<JobProfitRow[]>([])
   const [configuredRecipients, setConfiguredRecipients] = useState<string[]>([])
+  const [periodExpenses, setPeriodExpenses] = useState<PeriodExpense[]>([])
+  const [periodExpensesTotal, setPeriodExpensesTotal] = useState(0)
+  const [expensesOpen, setExpensesOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -129,13 +155,28 @@ export function ProfitPlanillaClient({
     [locale]
   )
 
+  const expenseCategoryLabel = (value: string) =>
+    (expenseCategories as readonly string[]).includes(value)
+      ? te(`categories.${value}`)
+      : value
+  const expenseMethodLabel = (value: string) =>
+    (['cash', 'transfer', 'card', 'qr', 'other'] as readonly string[]).includes(value)
+      ? te(`paymentMethods.${value}`)
+      : value
   const load = useCallback(
     async (from: string, to: string) => {
       setLoading(true)
-      const [jobsResult, recipientsResult] = await Promise.all([
+      const [jobsResult, recipientsResult, expensesResult] = await Promise.all([
         getJobProfitReport({ startDate: from, endDate: to }),
         getPaymentRecipients().catch(() => ({ success: false as const, data: [] })),
+        getExpenses({ from, to }).catch(() => ({ success: false as const, data: null })),
       ])
+      setPeriodExpensesTotal(
+        expensesResult.success && expensesResult.data ? expensesResult.data.total : 0
+      )
+      setPeriodExpenses(
+        expensesResult.success && expensesResult.data ? expensesResult.data.expenses : []
+      )
       if (jobsResult.success && jobsResult.data) setJobs(jobsResult.data.rows)
       setConfiguredRecipients(
         recipientsResult.success && recipientsResult.data
@@ -171,6 +212,13 @@ export function ProfitPlanillaClient({
       dayLabel,
       statusLabel: (tone) =>
         t(tone === 'paid' ? 'paidStatus' : tone === 'partial' ? 'partial' : 'pending'),
+      expensesTotal: periodExpensesTotal,
+      expenses: periodExpenses.map((expense) => ({
+        date: expense.date.slice(0, 10),
+        category: expenseCategoryLabel(expense.category),
+        description: expense.description ?? '',
+        amount: expense.amount,
+      })),
     })
   }, [
     jobs,
@@ -181,16 +229,19 @@ export function ProfitPlanillaClient({
     dateLabel,
     dayLabel,
     t,
+    periodExpensesTotal,
   ])
 
   const baseColumns: Column[] = [
     { key: 'date', label: t('date'), weight: 5, align: 'center' },
-    { key: 'customer', label: t('customer'), weight: 10 },
-    { key: 'detail', label: t('detail'), weight: 14 },
+    { key: 'customer', label: t('customer'), weight: 7 },
+    { key: 'detail', label: t('detail'), weight: 8 },
     { key: 'pu', label: t('planillaPu'), weight: 5.5, align: 'right' },
-    { key: 'materials', label: t('materials'), weight: 12 },
+    { key: 'materials', label: t('materials'), weight: 7 },
     { key: 'pm', label: t('planillaPm'), weight: 5.5, align: 'right' },
     { key: 'utility', label: t('utility'), weight: 5.5, align: 'right' },
+    { key: 'expenses', label: t('expensesColumn'), weight: 30 },
+    { key: 'expenseAmount', label: t('expenseAmountColumn'), weight: 6, align: 'right' },
     { key: 'orderNumber', label: t('orderNumber'), weight: 5.5, align: 'center' },
     { key: 'amount', label: t('workAmount'), weight: 6.5, align: 'right' },
     { key: 'paid', label: t('paid'), weight: 5.5, align: 'right' },
@@ -355,6 +406,21 @@ export function ProfitPlanillaClient({
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <SummaryMetric label={t('utility')} value={model.totals.utility} />
+        <SummaryMetric
+          label={t('expenses')}
+          value={model.totals.expenses}
+          tone="rose"
+          onClick={() => setExpensesOpen(true)}
+          action={t('viewDetail')}
+        />
+        <SummaryMetric
+          label={t('netUtility')}
+          value={model.totals.netUtility}
+          tone={model.totals.netUtility.trim().startsWith('-') ? 'rose' : 'emerald'}
+        />
+      </div>
       <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
         {loading && jobs.length === 0 ? (
           <div className="flex items-center justify-center p-12">
@@ -439,6 +505,21 @@ export function ProfitPlanillaClient({
                         </td>
                       )
                     }
+                    if (column.key === 'expenseAmount') {
+                      return (
+                        <td
+                          key={column.key}
+                          className="border-border/80 border px-2 py-2 text-right font-semibold tabular-nums text-rose-700 dark:text-rose-300"
+                        >
+                          {model.totals.expenses}
+                        </td>
+                      )
+                    }
+                    if (column.key === 'expenses') {
+                      return (
+                        <td key={column.key} className="border-border/80 border px-2 py-2" />
+                      )
+                    }
                     if (column.key === 'amount') {
                       return (
                         <td
@@ -517,7 +598,7 @@ export function ProfitPlanillaClient({
                           </p>
                         )}
                       </div>
-                      {!hiddenColumns.has('status') && (
+                      {!hiddenColumns.has('status') && row.status && (
                         <StatusBadge tone={row.statusTone} label={row.status} />
                       )}
                     </div>
@@ -529,6 +610,28 @@ export function ProfitPlanillaClient({
                         {row.materials}
                       </p>
                     )}
+                    {!hiddenColumns.has('expenses') &&
+                      (row.expenseItems?.length ? (
+                        <div className="space-y-0.5 text-[11px] text-rose-700 dark:text-rose-300">
+                          {row.expenseItems.map((expense, expenseIndex) => (
+                            <div
+                              key={expenseIndex}
+                              className="flex items-baseline justify-between gap-3"
+                            >
+                              <span className="min-w-0 truncate">{expense.label}</span>
+                              <span className="shrink-0 font-medium tabular-nums">
+                                {expense.amount}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        row.expenses && (
+                          <p className="whitespace-pre-line text-[11px] text-rose-700 dark:text-rose-300">
+                            {row.expenses}
+                          </p>
+                        )
+                      ))}
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                       {!hiddenColumns.has('pu') && (
                         <MobileField label={t('planillaPu')} value={row.pu} />
@@ -547,6 +650,9 @@ export function ProfitPlanillaClient({
                       )}
                       {!hiddenColumns.has('credit') && (
                         <MobileField label={t('credit')} value={row.credit || '-'} />
+                      )}
+                      {!hiddenColumns.has('expenseAmount') && row.expenseAmount && (
+                        <MobileField label={t('expenseAmountColumn')} value={row.expenseAmount} />
                       )}
                     </div>
                     {visibleRecipients.length > 0 && (
@@ -590,6 +696,58 @@ export function ProfitPlanillaClient({
           </>
         )}
       </div>
+
+      <Dialog open={expensesOpen} onOpenChange={setExpensesOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{t('expenses')}</DialogTitle>
+            <DialogDescription>{t('expenseDetailDescription')}</DialogDescription>
+          </DialogHeader>
+          {periodExpenses.length === 0 ? (
+            <p className="text-muted-foreground py-8 text-center text-sm">{te('empty')}</p>
+          ) : (
+            <div className="overflow-hidden rounded-lg border">
+              <table className="w-full text-xs">
+                <thead className="bg-muted/40">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-medium">{t('date')}</th>
+                    <th className="px-3 py-2 text-left font-medium">{te('category')}</th>
+                    <th className="px-3 py-2 text-left font-medium">{te('descriptionLabel')}</th>
+                    <th className="px-3 py-2 text-left font-medium">{te('paymentMethod')}</th>
+                    <th className="px-3 py-2 text-right font-medium">{te('amount')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {periodExpenses.map((expense) => (
+                    <tr key={expense.id} className="border-t">
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {dateLabel(expense.date.slice(0, 10))}
+                      </td>
+                      <td className="px-3 py-2">{expenseCategoryLabel(expense.category)}</td>
+                      <td className="text-muted-foreground px-3 py-2">
+                        {expense.description || expenseCategoryLabel(expense.category)}
+                      </td>
+                      <td className="text-muted-foreground px-3 py-2">
+                        {expense.paymentMethod ? expenseMethodLabel(expense.paymentMethod) : '-'}
+                      </td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                        {money(expense.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <DialogFooter className="items-center justify-between sm:justify-between">
+            <span className="text-sm font-medium">{t('expenses')}</span>
+            <span className="font-semibold tabular-nums">{model.totals.expenses}</span>
+            <Button variant="outline" onClick={() => setExpensesOpen(false)}>
+              {t('cancel')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -648,9 +806,25 @@ function PlanillaCell({
     )
   }
 
+  if (column.key === 'expenses' && row.expenseItems?.length) {
+    return (
+      <td className="border-border/80 border px-2 py-1.5">
+        <div className="space-y-0.5">
+          {row.expenseItems.map((expense, index) => (
+            <div key={index} className="flex items-baseline justify-between gap-2">
+              <span className="min-w-0 truncate text-[10px]" title={expense.label}>{expense.label}</span>
+              <span className="shrink-0 text-[10px] font-medium tabular-nums">
+                {expense.amount}
+              </span>
+            </div>
+          ))}
+        </div>
+      </td>
+    )
+  }
   const value =
     column.key === 'status' ? (
-      <StatusBadge tone={row.statusTone} label={row.status} />
+      row.status ? <StatusBadge tone={row.statusTone} label={row.status} /> : null
     ) : (
       row[column.key as BaseColumnKey] || ''
     )
@@ -664,7 +838,11 @@ function PlanillaCell({
         column.key === 'credit' && row.credit
           ? 'bg-rose-500/10 font-medium text-rose-700 dark:text-rose-300'
           : '',
-        (column.key === 'detail' || column.key === 'materials') && 'whitespace-pre-line',
+        (column.key === 'detail' ||
+          column.key === 'materials' ||
+          column.key === 'expenses' ||
+          column.key === 'expenseAmount') &&
+          'whitespace-pre-line',
         column.key === 'status' && 'whitespace-nowrap',
         column.key === 'paid' && row.paid && 'font-medium text-emerald-700 dark:text-emerald-300',
         column.key === 'utility' &&
@@ -707,10 +885,72 @@ function MobileField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="text-muted-foreground">{label}</span>
-      <span className="text-right font-medium tabular-nums">{value}</span>
+      <span className="whitespace-pre-line text-right font-medium tabular-nums">{value}</span>
     </div>
   )
 }
+
+
+
+
+
+
+
+
+
+
+function SummaryMetric({
+  label,
+  value,
+  tone,
+  onClick,
+  action,
+}: {
+  label: string
+  value: string
+  tone?: 'rose' | 'emerald'
+  onClick?: () => void
+  action?: string
+}) {
+  const content = (
+    <>
+      <p className="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
+        {label}
+      </p>
+      <p
+        className={cn(
+          'mt-1 text-lg font-semibold tabular-nums',
+          tone === 'rose' && 'text-rose-600 dark:text-rose-400',
+          tone === 'emerald' && 'text-emerald-600 dark:text-emerald-400'
+        )}
+      >
+        {value}
+      </p>
+      {action && <p className="text-primary mt-1 text-[10px] font-medium">{action}</p>}
+    </>
+  )
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="bg-card hover:border-primary/40 rounded-lg border p-3 text-left transition-colors"
+      >
+        {content}
+      </button>
+    )
+  }
+
+  return <div className="bg-card rounded-lg border p-3">{content}</div>
+}
+
+
+
+
+
+
+
 
 
 

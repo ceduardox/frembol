@@ -299,6 +299,12 @@
     "allEntries": "Todos los movimientos",
     "uploadFile": "Subir archivo",
     "takePhoto": "Tomar foto",
-    "removeFile": "Quitar"
+    "removeFile": "Quitar",
+    "expenses": "Gastos del período",
+    "netUtility": "Utilidad neta",
+    "viewDetail": "Ver detalle",
+    "expenseDetailDescription": "Detalle de los gastos descontados de la utilidad.",
+    "expensesColumn": "Gastos",
+    "expenseAmountColumn": "Monto gasto"
   }
 }

@@ -299,6 +299,12 @@
     "allEntries": "All movements",
     "uploadFile": "Upload file",
     "takePhoto": "Take photo",
-    "removeFile": "Remove"
+    "removeFile": "Remove",
+    "expenses": "Period expenses",
+    "netUtility": "Net profit",
+    "viewDetail": "View detail",
+    "expenseDetailDescription": "Details of the expenses deducted from profit.",
+    "expensesColumn": "Expenses",
+    "expenseAmountColumn": "Expense amount"
   }
 }

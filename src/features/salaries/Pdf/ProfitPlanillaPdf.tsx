@@ -1,4 +1,4 @@
-import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 export type PlanillaStatusTone = 'pending' | 'partial' | 'paid'
 
@@ -16,6 +16,10 @@ export interface ProfitPlanillaRow {
   credit: string
   status: string
   statusTone: PlanillaStatusTone
+  /** Expense lines, shown on the first row of the day. */
+  expenses: string
+  expenseItems?: { label: string; amount: string }[]
+  expenseAmount: string
   /** One value per recipient, in the same order as `recipients`. */
   payments: string[]
 }
@@ -23,15 +27,26 @@ export interface ProfitPlanillaRow {
 export interface ProfitPlanillaDay {
   dayLabel: string
   dateLabel: string
+  dateKey?: string
   rows: ProfitPlanillaRow[]
+}
+
+export interface ProfitPlanillaExpense {
+  date: string
+  category: string
+  description: string
+  method: string
+  amount: string
 }
 
 export interface ProfitPlanillaPdfProps {
   workshopName: string
   rangeLabel: string
   generatedLabel: string
+  logoDataUri?: string
   days: ProfitPlanillaDay[]
   recipients: string[]
+  expenses?: ProfitPlanillaExpense[]
   totals: {
     pm: string
     utility: string
@@ -39,6 +54,8 @@ export interface ProfitPlanillaPdfProps {
     paid: string
     credit: string
     payments: string[]
+    expenses: string
+    netUtility: string
   }
   labels: {
     title: string
@@ -63,21 +80,31 @@ export interface ProfitPlanillaPdfProps {
     pending: string
     partial: string
     paidStatus: string
+    expenses: string
+    netUtility: string
+    expensesColumn: string
+    expenseAmountColumn: string
+    expenseCategory: string
+    expenseDescription: string
+    expenseMethod: string
+    expenseAmount: string
   }
 }
 
 const widths = {
-  date: 34,
-  customer: 66,
-  detail: 104,
-  pu: 44,
-  materials: 80,
-  pm: 38,
-  utility: 40,
-  order: 38,
-  amount: 46,
-  paid: 42,
-  credit: 42,
+  date: 28,
+  customer: 45,
+  detail: 70,
+  pu: 32,
+  materials: 50,
+  pm: 28,
+  utility: 30,
+  expenses: 82,
+  expenseAmount: 42,
+  order: 50,
+  amount: 36,
+  paid: 32,
+  credit: 34,
   status: 42,
 } as const
 
@@ -111,6 +138,11 @@ const styles = StyleSheet.create({
     fontFamily: 'Helvetica-Bold',
     fontSize: 7,
     textAlign: 'center',
+  },
+  logoImage: {
+    width: 42,
+    height: 42,
+    objectFit: 'contain',
   },
   titleBlock: {
     alignItems: 'center',
@@ -332,6 +364,12 @@ function TableHeader({ labels, recipients }: { labels: ProfitPlanillaPdfProps['l
         <Text style={[styles.headCell, { width: widths.materials }]}>{labels.materials}</Text>
         <Text style={[styles.headCell, { width: widths.pm }]}>{labels.pm}</Text>
         <Text style={[styles.headCell, { width: widths.utility }]}>{labels.utility}</Text>
+        <Text style={[styles.headCell, { width: widths.expenses }]}>
+          {labels.expensesColumn}
+        </Text>
+        <Text style={[styles.headCell, { width: widths.expenseAmount }]}>
+          {labels.expenseAmountColumn}
+        </Text>
         <Text style={[styles.headCell, { width: widths.order }]}>{labels.orderNumber}</Text>
         <Text style={[styles.headCell, { width: widths.amount }]}>{labels.amount}</Text>
         <Text style={[styles.headCell, { width: widths.paid }]}>{labels.paid}</Text>
@@ -362,6 +400,8 @@ function TableHeader({ labels, recipients }: { labels: ProfitPlanillaPdfProps['l
               widths.materials,
               widths.pm,
               widths.utility,
+              widths.expenses,
+              widths.expenseAmount,
               widths.order,
               widths.amount,
               widths.paid,
@@ -394,8 +434,10 @@ export function ProfitPlanillaPdf({
   workshopName,
   rangeLabel,
   generatedLabel,
+  logoDataUri,
   days,
   recipients,
+  expenses = [],
   totals,
   labels,
 }: ProfitPlanillaPdfProps) {
@@ -425,7 +467,11 @@ export function ProfitPlanillaPdf({
           >
             <View style={styles.header}>
               <View style={styles.logo}>
-                <Text style={styles.logoText}>{logoText || 'F'}</Text>
+                {logoDataUri ? (
+                  <Image src={logoDataUri} style={styles.logoImage} />
+                ) : (
+                  <Text style={styles.logoText}>{logoText || 'F'}</Text>
+                )}
               </View>
               <View style={styles.titleBlock}>
                 <Text style={styles.title}>{labels.title}</Text>
@@ -463,6 +509,12 @@ export function ProfitPlanillaPdf({
                     <Cell text={row.materials} width={widths.materials} />
                     <Cell text={row.pm} width={widths.pm} align="right" />
                     <Cell text={row.utility} width={widths.utility} align="right" />
+                    <Cell text={row.expenses} width={widths.expenses} />
+                    <Cell
+                      text={row.expenseAmount}
+                      width={widths.expenseAmount}
+                      align="right"
+                    />
                     <Cell text={row.orderNumber} width={widths.order} align="center" />
                     <Cell text={row.amount} width={widths.amount} align="right" />
                     <Cell text={row.paid} width={widths.paid} align="right" />
@@ -508,6 +560,12 @@ export function ProfitPlanillaPdf({
                 <Text style={[styles.totalCell, styles.right, { width: widths.utility }]}>
                   {totals.utility}
                 </Text>
+                <Text style={[styles.totalCell, { width: widths.expenses }]} />
+                <Text
+                  style={[styles.totalCell, styles.right, { width: widths.expenseAmount }]}
+                >
+                  {totals.expenses}
+                </Text>
                 <Text style={[styles.totalCell, { width: widths.order }]} />
                 <Text style={[styles.totalCell, styles.right, { width: widths.amount }]}>
                   {totals.amount}
@@ -548,14 +606,106 @@ export function ProfitPlanillaPdf({
               </View>
             )}
 
+            {isLast && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  justifyContent: 'flex-end',
+                  gap: 18,
+                  marginTop: 7,
+                }}
+              >
+                <Text style={{ fontSize: 7, color: '#4b5563' }}>
+                  {labels.expenses}: <Text style={{ fontFamily: 'Helvetica-Bold' }}>{totals.expenses}</Text>
+                </Text>
+                <Text style={{ fontSize: 7, color: '#111827' }}>
+                  {labels.netUtility}:{' '}
+                  <Text style={{ fontFamily: 'Helvetica-Bold' }}>{totals.netUtility}</Text>
+                </Text>
+              </View>
+            )}
+
             <Text style={styles.footer} fixed>
               {labels.footer}
             </Text>
           </Page>
         )
       })}
+      {expenses.length > 0 && (
+        <Page size="A4" orientation="landscape" style={styles.page}>
+          <View style={styles.header}>
+            <View style={styles.logo}>
+              {logoDataUri ? (
+                <Image src={logoDataUri} style={styles.logoImage} />
+              ) : (
+                <Text style={styles.logoText}>{logoText || 'F'}</Text>
+              )}
+            </View>
+            <View style={styles.titleBlock}>
+              <Text style={styles.title}>{labels.expenses}</Text>
+              <Text style={styles.subtitle}>{rangeLabel}</Text>
+              <Text style={styles.generated}>
+                {labels.generated}: {generatedLabel}
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.table}>
+            <View style={styles.headRow}>
+              <Text style={[styles.headCell, { width: 76 }]}>{labels.date}</Text>
+              <Text style={[styles.headCell, { width: 112 }]}>{labels.expenseCategory}</Text>
+              <Text style={[styles.headCell, { flex: 1 }]}>{labels.expenseDescription}</Text>
+              <Text style={[styles.headCell, { width: 92 }]}>{labels.expenseMethod}</Text>
+              <Text style={[styles.headCell, { width: 82 }]}>{labels.expenseAmount}</Text>
+            </View>
+            {expenses.map((expense, index) => (
+              <View key={`${expense.date}-${index}`} style={styles.row} wrap={false}>
+                <View style={[styles.cell, { width: 76 }]}>
+                  <Text style={styles.cellText}>{expense.date}</Text>
+                </View>
+                <View style={[styles.cell, { width: 112 }]}>
+                  <Text style={styles.cellText}>{expense.category}</Text>
+                </View>
+                <View style={[styles.cell, { flex: 1 }]}>
+                  <Text style={styles.cellText}>{expense.description || '-'}</Text>
+                </View>
+                <View style={[styles.cell, { width: 92 }]}>
+                  <Text style={styles.cellText}>{expense.method || '-'}</Text>
+                </View>
+                <View style={[styles.cell, { width: 82 }]}>
+                  <Text style={[styles.cellText, styles.right]}>{expense.amount}</Text>
+                </View>
+              </View>
+            ))}
+            <View style={styles.totalsRow}>
+              <Text style={[styles.totalCell, { flex: 1 }]}>{labels.totals.toUpperCase()}</Text>
+              <Text style={[styles.totalCell, styles.right, { width: 82 }]}>
+                {totals.expenses}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.footer} fixed>
+            {labels.footer}
+          </Text>
+        </Page>
+      )}
     </Document>
   )
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 

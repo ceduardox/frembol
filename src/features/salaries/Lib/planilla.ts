@@ -6,6 +6,13 @@ import type {
   ProfitPlanillaRow,
 } from '../Pdf/ProfitPlanillaPdf'
 
+export interface PlanillaExpense {
+  date: string
+  category: string
+  description: string
+  amount: number
+}
+
 export interface PlanillaBuildOptions {
   configuredRecipients: string[]
   unassignedLabel: string
@@ -13,6 +20,9 @@ export interface PlanillaBuildOptions {
   date: (isoDate: string) => string
   dayLabel: (isoDate: string) => string
   statusLabel: (tone: PlanillaStatusTone) => string
+  /** Business expenses in the same window; they reduce net utility. */
+  expensesTotal?: number
+  expenses?: PlanillaExpense[]
 }
 
 export interface PlanillaTotals {
@@ -22,6 +32,8 @@ export interface PlanillaTotals {
   paid: string
   credit: string
   payments: string[]
+  expenses: string
+  netUtility: string
 }
 
 export interface PlanillaModel {
@@ -85,7 +97,12 @@ export function buildPlanillaModel(
 
     let day = byDay.get(job.date)
     if (!day) {
-      day = { dayLabel: options.dayLabel(job.date), dateLabel: options.date(job.date), rows: [] }
+      day = {
+        dateKey: job.date,
+        dayLabel: options.dayLabel(job.date),
+        dateLabel: options.date(job.date),
+        rows: [],
+      }
       byDay.set(job.date, day)
     }
 
@@ -112,6 +129,8 @@ export function buildPlanillaModel(
       credit: credit > 0 ? options.money(credit) : '',
       status: options.statusLabel(tone),
       statusTone: tone,
+      expenses: '',
+      expenseAmount: '',
       payments: recipients.map((recipient) => {
         const value = paymentMap.get(recipient) ?? 0
         return value > 0 ? options.money(value) : ''
@@ -128,8 +147,75 @@ export function buildPlanillaModel(
     day.rows.push(row)
   }
 
+  const expensesByDay = new Map<string, PlanillaExpense[]>()
+  for (const expense of options.expenses ?? []) {
+    const key = expense.date.slice(0, 10)
+    const list = expensesByDay.get(key)
+    if (list) list.push(expense)
+    else expensesByDay.set(key, [expense])
+  }
+
+  for (const [date, dayExpenses] of expensesByDay) {
+    let day = byDay.get(date)
+    if (!day) {
+      day = {
+        dateKey: date,
+        dayLabel: options.dayLabel(date),
+        dateLabel: options.date(date),
+        rows: [],
+      }
+      byDay.set(date, day)
+    }
+    const detail = dayExpenses
+      .map((expense, index) => {
+        const category = expense.category?.trim() || options.unassignedLabel
+        const description = expense.description ? ` · ${expense.description}` : ''
+        return `${index + 1}. ${category}${description} — ${options.money(expense.amount)}`
+      })
+      .join('\n')
+    const amount = options.money(
+      dayExpenses.reduce((sum, expense) => sum + expense.amount, 0)
+    )
+    const expenseItems = dayExpenses.map((expense, index) => {
+      const category = expense.category?.trim() || options.unassignedLabel
+      const description = expense.description ? ` · ${expense.description}` : ''
+      return {
+        label: `${index + 1}. ${category}${description}`,
+        amount: options.money(expense.amount),
+      }
+    })
+    const firstRow = day.rows[0]
+    if (firstRow) {
+      firstRow.expenses = detail
+      firstRow.expenseItems = expenseItems
+      firstRow.expenseAmount = amount
+    } else {
+      day.rows.push({
+        date: options.date(date),
+        customer: '',
+        detail: '',
+        pu: '',
+        materials: '',
+        pm: '',
+        utility: '',
+        orderNumber: '',
+        amount: '',
+        paid: '',
+        credit: '',
+        status: '',
+        statusTone: 'pending',
+        expenses: detail,
+        expenseItems,
+        expenseAmount: amount,
+        payments: recipients.map(() => ''),
+      })
+    }
+  }
+
   return {
-    days: [...byDay.values()],
+    days: [...byDay.values()].sort((a, b) =>
+      (a.dateKey ?? '').localeCompare(b.dateKey ?? '')
+    ),
     recipients,
     totals: {
       pm: options.money(totalPm),
@@ -138,7 +224,17 @@ export function buildPlanillaModel(
       paid: options.money(totalPaid),
       credit: options.money(totalCredit),
       payments: totalPayments.map((value) => (value > 0 ? options.money(value) : '')),
+      expenses: options.money(options.expensesTotal ?? 0),
+      netUtility: options.money(totalLabor - totalPm - (options.expensesTotal ?? 0)),
     },
   }
 }
+
+
+
+
+
+
+
+
 
