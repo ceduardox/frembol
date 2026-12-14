@@ -137,7 +137,11 @@ export function ProfitPlanillaClient({
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set())
 
   const money = useCallback(
-    (value: number) => formatCurrency(value, currencyCode, currencyFormat),
+    (value: number) =>
+      formatCurrency(value, currencyCode, currencyFormat, {
+        trimZeroDecimals: true,
+        hideCurrency: true,
+      }),
     [currencyCode, currencyFormat]
   )
 
@@ -235,17 +239,17 @@ export function ProfitPlanillaClient({
   const baseColumns: Column[] = [
     { key: 'date', label: t('date'), weight: 5, align: 'center' },
     { key: 'customer', label: t('customer'), weight: 7 },
-    { key: 'detail', label: t('detail'), weight: 8 },
-    { key: 'pu', label: t('planillaPu'), weight: 5.5, align: 'right' },
-    { key: 'materials', label: t('materials'), weight: 7 },
-    { key: 'pm', label: t('planillaPm'), weight: 5.5, align: 'right' },
-    { key: 'utility', label: t('utility'), weight: 5.5, align: 'right' },
-    { key: 'expenses', label: t('expensesColumn'), weight: 30 },
+    { key: 'detail', label: t('detail'), weight: 20 },
+    { key: 'pu', label: t('planillaPu'), weight: 5, align: 'right' },
+    { key: 'materials', label: t('materials'), weight: 6 },
+    { key: 'pm', label: t('planillaPm'), weight: 5, align: 'right' },
+    { key: 'utility', label: t('utility'), weight: 5, align: 'right' },
+    { key: 'expenses', label: t('expensesColumn'), weight: 21 },
     { key: 'expenseAmount', label: t('expenseAmountColumn'), weight: 6, align: 'right' },
-    { key: 'orderNumber', label: t('orderNumber'), weight: 5.5, align: 'center' },
-    { key: 'amount', label: t('workAmount'), weight: 6.5, align: 'right' },
-    { key: 'paid', label: t('paid'), weight: 5.5, align: 'right' },
-    { key: 'credit', label: t('credit'), weight: 6, align: 'right' },
+    { key: 'orderNumber', label: t('orderNumber'), weight: 8, align: 'center' },
+    { key: 'amount', label: t('workAmount'), weight: 6, align: 'right' },
+    { key: 'paid', label: t('paid'), weight: 5, align: 'right' },
+    { key: 'credit', label: t('credit'), weight: 5, align: 'right' },
     { key: 'status', label: t('status'), weight: 7, align: 'center' },
   ]
   const recipientColumns: Column[] = model.recipients.map((name, index) => ({
@@ -262,6 +266,10 @@ export function ProfitPlanillaClient({
   const hasAnyCredit = model.days.some((day) => day.rows.some((row) => Boolean(row.credit)))
   const hasAnyPaid = model.days.some((day) => day.rows.some((row) => Boolean(row.paid)))
   const exportQuery = `?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}`
+  const hiddenParam = [...hiddenColumns].sort().join(',')
+  const pdfQuery = hiddenParam
+    ? `${exportQuery}&hidden=${encodeURIComponent(hiddenParam)}`
+    : exportQuery
 
   const toggleColumn = (key: string, visible: boolean) => {
     setHiddenColumns((current) => {
@@ -286,7 +294,7 @@ export function ProfitPlanillaClient({
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" asChild>
-            <a href={`/api/protected/reports/profit-pdf${exportQuery}`} target="_blank" rel="noreferrer">
+            <a href={`/api/protected/reports/profit-pdf${pdfQuery}`} target="_blank" rel="noreferrer">
               <Download className="mr-1 h-4 w-4" />
               PDF
             </a>
@@ -944,6 +952,7 @@ function SummaryMetric({
 
   return <div className="bg-card rounded-lg border p-3">{content}</div>
 }
+
 
 
 

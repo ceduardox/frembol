@@ -18,8 +18,12 @@ export { type CurrencyFormat, DEFAULT_CURRENCY_FORMAT } from '@/lib/currencies'
 export function formatCurrency(
   amount: number,
   currencyCode: string = DEFAULT_CURRENCY_CODE,
-  format: CurrencyFormat = DEFAULT_CURRENCY_FORMAT
+  format: CurrencyFormat = DEFAULT_CURRENCY_FORMAT,
+  options: { trimZeroDecimals?: boolean; hideCurrency?: boolean } = {}
 ): string {
+  const trimZeroDecimals =
+    options.trimZeroDecimals === true && Math.round(amount * 100) % 100 === 0
+  const hideCurrency = options.hideCurrency === true
   const definition = currencyDefinition(currencyCode)
   const locale = definition?.locale || 'en-US'
   // 'code' mode: always render the ISO code.
@@ -28,13 +32,17 @@ export function formatCurrency(
   const useCode = format === 'code' || definition?.printCode === true
   const display = useCode ? 'code' : 'narrowSymbol'
   try {
-    let result = new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: currencyCode,
-      currencyDisplay: display,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount)
+    const numberOptions: Intl.NumberFormatOptions = {
+      minimumFractionDigits: trimZeroDecimals ? 0 : 2,
+      maximumFractionDigits: trimZeroDecimals ? 0 : 2,
+    }
+    if (!hideCurrency) {
+      numberOptions.style = 'currency'
+      numberOptions.currency = currencyCode
+      numberOptions.currencyDisplay = display
+    }
+    let result = new Intl.NumberFormat(locale, numberOptions).format(amount)
+    if (hideCurrency) return result
     const override = definition?.symbol
     if (format === 'symbol' && override) {
       // Replace CLDR's currency token with our override (e.g. ¥ → RMB).
@@ -42,8 +50,8 @@ export function formatCurrency(
         style: 'currency',
         currency: currencyCode,
         currencyDisplay: 'narrowSymbol',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+        minimumFractionDigits: trimZeroDecimals ? 0 : 2,
+        maximumFractionDigits: trimZeroDecimals ? 0 : 2,
       }).formatToParts(amount)
       const sym = parts.find((p) => p.type === 'currency')?.value
       if (sym) {
@@ -57,7 +65,8 @@ export function formatCurrency(
     return result
   } catch {
     // Fallback if the currency code is not recognized by Intl
-    return `${currencyCode} ${amount.toFixed(2)}`
+    const fallback = amount.toFixed(trimZeroDecimals ? 0 : 2)
+    return hideCurrency ? fallback : `${currencyCode} ${fallback}`
   }
 }
 
@@ -253,3 +262,5 @@ export function formatDateForPdf(
   }
   return formatWithPattern(d, dateFormat)
 }
+
+

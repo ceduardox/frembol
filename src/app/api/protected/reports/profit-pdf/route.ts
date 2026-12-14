@@ -51,6 +51,11 @@ export async function GET(request: Request) {
   if (from > to) {
     return NextResponse.json({ error: 'Invalid date range' }, { status: 400 })
   }
+  const hiddenColumns = (url.searchParams.get('hidden') ?? '')
+    .split(',')
+    .map((key) => key.trim())
+    .filter(Boolean)
+    .slice(0, 100)
 
   const [settings, locale, recipientsSetting, jobsResult, expensesResult] = await Promise.all([
     db.appSetting.findMany({
@@ -92,7 +97,11 @@ export async function GET(request: Request) {
   const currencyFormat = resolveCurrencyFormat(settingsMap['workshop.currencyFormat'])
   const t = await getTranslations({ locale, namespace: 'common.salaries' })
   const tExpenses = await getTranslations({ locale, namespace: 'expenses' })
-  const money = (value: number) => formatCurrency(value, currencyCode, currencyFormat)
+  const money = (value: number) =>
+    formatCurrency(value, currencyCode, currencyFormat, {
+      trimZeroDecimals: true,
+      hideCurrency: true,
+    })
   const date = (value: string) =>
     formatDateForPdf(
       `${value.slice(0, 10)}T12:00:00`,
@@ -153,6 +162,7 @@ export async function GET(request: Request) {
     generatedLabel: date(todayIso()),
     days: model.days,
     recipients: model.recipients,
+    hiddenColumns,
     expenses: expenseRows,
     totals: model.totals,
     labels: {
@@ -199,6 +209,7 @@ export async function GET(request: Request) {
     },
   })
 }
+
 
 
 

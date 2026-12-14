@@ -46,6 +46,7 @@ export interface ProfitPlanillaPdfProps {
   logoDataUri?: string
   days: ProfitPlanillaDay[]
   recipients: string[]
+  hiddenColumns?: string[]
   expenses?: ProfitPlanillaExpense[]
   totals: {
     pm: string
@@ -93,20 +94,70 @@ export interface ProfitPlanillaPdfProps {
 
 const widths = {
   date: 28,
-  customer: 45,
-  detail: 70,
-  pu: 32,
-  materials: 50,
-  pm: 28,
+  customer: 36,
+  detail: 78,
+  pu: 30,
+  materials: 40,
+  pm: 30,
   utility: 30,
-  expenses: 82,
-  expenseAmount: 42,
-  order: 50,
-  amount: 36,
-  paid: 32,
-  credit: 34,
-  status: 42,
+  expenses: 68,
+  expenseAmount: 38,
+  order: 44,
+  amount: 34,
+  paid: 30,
+  credit: 32,
+  status: 36,
 } as const
+
+type BaseColumnKey =
+  | 'date'
+  | 'customer'
+  | 'detail'
+  | 'pu'
+  | 'materials'
+  | 'pm'
+  | 'utility'
+  | 'expenses'
+  | 'expenseAmount'
+  | 'orderNumber'
+  | 'amount'
+  | 'paid'
+  | 'credit'
+  | 'status'
+
+interface BaseColumnDef {
+  key: BaseColumnKey
+  labelKey: keyof ProfitPlanillaPdfProps['labels']
+  width: number
+  align?: 'left' | 'center' | 'right'
+}
+
+const baseColumnDefs: BaseColumnDef[] = [
+  { key: 'date', labelKey: 'date', width: widths.date, align: 'center' },
+  { key: 'customer', labelKey: 'customer', width: widths.customer },
+  { key: 'detail', labelKey: 'detail', width: widths.detail },
+  { key: 'pu', labelKey: 'pu', width: widths.pu, align: 'right' },
+  { key: 'materials', labelKey: 'materials', width: widths.materials },
+  { key: 'pm', labelKey: 'pm', width: widths.pm, align: 'right' },
+  { key: 'utility', labelKey: 'utility', width: widths.utility, align: 'right' },
+  { key: 'expenses', labelKey: 'expensesColumn', width: widths.expenses },
+  { key: 'expenseAmount', labelKey: 'expenseAmountColumn', width: widths.expenseAmount, align: 'right' },
+  { key: 'orderNumber', labelKey: 'orderNumber', width: widths.order, align: 'center' },
+  { key: 'amount', labelKey: 'amount', width: widths.amount, align: 'right' },
+  { key: 'paid', labelKey: 'paid', width: widths.paid, align: 'right' },
+  { key: 'credit', labelKey: 'credit', width: widths.credit, align: 'right' },
+  { key: 'status', labelKey: 'status', width: widths.status, align: 'center' },
+]
+
+const TOTAL_COLUMN_KEYS = new Set<BaseColumnKey>([
+  'utility',
+  'expenseAmount',
+  'amount',
+  'paid',
+  'credit',
+])
+
+const PAGE_CONTENT_WIDTH = 748
 
 /** Rows per page, deliberately low so a row with wrapped text still fits. */
 const ROWS_PER_PAGE = 11
@@ -353,36 +404,35 @@ function Cell({
   )
 }
 
-function TableHeader({ labels, recipients }: { labels: ProfitPlanillaPdfProps['labels']; recipients: string[] }) {
+type VisibleRecipient = {
+  name: string
+  index: number
+}
+
+function TableHeader({
+  labels,
+  recipients,
+  columns,
+}: {
+  labels: ProfitPlanillaPdfProps['labels']
+  recipients: VisibleRecipient[]
+  columns: BaseColumnDef[]
+}) {
   return (
     <View style={styles.table}>
       <View style={styles.headRow}>
-        <Text style={[styles.headCell, { width: widths.date }]}>{labels.date}</Text>
-        <Text style={[styles.headCell, { width: widths.customer }]}>{labels.customer}</Text>
-        <Text style={[styles.headCell, { width: widths.detail }]}>{labels.detail}</Text>
-        <Text style={[styles.headCell, { width: widths.pu }]}>{labels.pu}</Text>
-        <Text style={[styles.headCell, { width: widths.materials }]}>{labels.materials}</Text>
-        <Text style={[styles.headCell, { width: widths.pm }]}>{labels.pm}</Text>
-        <Text style={[styles.headCell, { width: widths.utility }]}>{labels.utility}</Text>
-        <Text style={[styles.headCell, { width: widths.expenses }]}>
-          {labels.expensesColumn}
-        </Text>
-        <Text style={[styles.headCell, { width: widths.expenseAmount }]}>
-          {labels.expenseAmountColumn}
-        </Text>
-        <Text style={[styles.headCell, { width: widths.order }]}>{labels.orderNumber}</Text>
-        <Text style={[styles.headCell, { width: widths.amount }]}>{labels.amount}</Text>
-        <Text style={[styles.headCell, { width: widths.paid }]}>{labels.paid}</Text>
-        <Text style={[styles.headCell, { width: widths.credit }]}>{labels.credit}</Text>
-        <Text
-          style={[
-            styles.headCell,
-            recipients.length === 0 ? styles.headLast : {},
-            { width: widths.status },
-          ]}
-        >
-          {labels.status}
-        </Text>
+        {columns.map((column, index) => (
+          <Text
+            key={column.key}
+            style={[
+              styles.headCell,
+              recipients.length === 0 && index === columns.length - 1 ? styles.headLast : {},
+              { width: column.width },
+            ]}
+          >
+            {labels[column.labelKey]}
+          </Text>
+        ))}
         {recipients.length > 0 && (
           <View style={[styles.headCell, styles.headGroup, { flex: 1, borderRightWidth: 0 }]}>
             <Text style={styles.center}>{labels.cash}</Text>
@@ -391,29 +441,15 @@ function TableHeader({ labels, recipients }: { labels: ProfitPlanillaPdfProps['l
       </View>
       {recipients.length > 0 && (
         <View style={styles.headRow}>
-          {(
-            [
-              widths.date,
-              widths.customer,
-              widths.detail,
-              widths.pu,
-              widths.materials,
-              widths.pm,
-              widths.utility,
-              widths.expenses,
-              widths.expenseAmount,
-              widths.order,
-              widths.amount,
-              widths.paid,
-              widths.credit,
-              widths.status,
-            ] as const
-          ).map((width, index) => (
-            <View key={index} style={[styles.headCell, styles.headBlank, { width }]} />
+          {columns.map((column) => (
+            <View
+              key={column.key}
+              style={[styles.headCell, styles.headBlank, { width: column.width }]}
+            />
           ))}
           {recipients.map((recipient, index) => (
             <Text
-              key={recipient}
+              key={`recipient-head-${recipient.index}`}
               style={[
                 styles.headCell,
                 styles.center,
@@ -421,7 +457,7 @@ function TableHeader({ labels, recipients }: { labels: ProfitPlanillaPdfProps['l
                 index === recipients.length - 1 ? styles.headLast : {},
               ]}
             >
-              {recipient}
+              {recipient.name}
             </Text>
           ))}
         </View>
@@ -437,10 +473,38 @@ export function ProfitPlanillaPdf({
   logoDataUri,
   days,
   recipients,
+  hiddenColumns = [],
   expenses = [],
   totals,
   labels,
 }: ProfitPlanillaPdfProps) {
+  const hidden = new Set(hiddenColumns)
+  const visibleBase = baseColumnDefs.filter((column) => !hidden.has(column.key))
+  const visibleRecipients = recipients
+    .map((name, index) => ({ name, index }))
+    .filter((recipient) => !hidden.has(`recipient:${recipient.index}`))
+  const baseWidth = visibleBase.reduce((sum, column) => sum + column.width, 0)
+  const baseScale =
+    visibleRecipients.length === 0 && baseWidth > 0 ? PAGE_CONTENT_WIDTH / baseWidth : 1
+  const columns = visibleBase.map((column) => ({
+    ...column,
+    width: column.width * baseScale,
+  }))
+  let labelSpan = 0
+  while (labelSpan < columns.length && !TOTAL_COLUMN_KEYS.has(columns[labelSpan].key)) {
+    labelSpan += 1
+  }
+  const labelWidth = columns
+    .slice(0, labelSpan)
+    .reduce((sum, column) => sum + column.width, 0)
+  const totalValues: Partial<Record<BaseColumnKey, string>> = {
+    utility: totals.utility,
+    expenseAmount: totals.expenses,
+    amount: totals.amount,
+    paid: totals.paid,
+    credit: totals.credit,
+  }
+
   const logoText =
     workshopName.trim().toUpperCase().length <= 10
       ? workshopName.trim().toUpperCase()
@@ -461,7 +525,7 @@ export function ProfitPlanillaPdf({
         return (
           <Page
             key={`planilla-page-${pageIndex}`}
-            size="A4"
+            size="LETTER"
             orientation="landscape"
             style={styles.page}
           >
@@ -482,7 +546,7 @@ export function ProfitPlanillaPdf({
               </View>
             </View>
 
-            <TableHeader labels={labels} recipients={recipients} />
+            <TableHeader labels={labels} recipients={visibleRecipients} columns={columns} />
 
             {pageDays.length === 0 && (
               <View style={styles.row}>
@@ -502,36 +566,26 @@ export function ProfitPlanillaPdf({
                 </View>
                 {day.rows.map((row, index) => (
                   <View key={`${row.orderNumber}-${index}`} style={styles.row} wrap={false}>
-                    <Cell text={row.date} width={widths.date} align="center" />
-                    <Cell text={row.customer} width={widths.customer} />
-                    <Cell text={row.detail} width={widths.detail} />
-                    <Cell text={row.pu} width={widths.pu} align="right" />
-                    <Cell text={row.materials} width={widths.materials} />
-                    <Cell text={row.pm} width={widths.pm} align="right" />
-                    <Cell text={row.utility} width={widths.utility} align="right" />
-                    <Cell text={row.expenses} width={widths.expenses} />
-                    <Cell
-                      text={row.expenseAmount}
-                      width={widths.expenseAmount}
-                      align="right"
-                    />
-                    <Cell text={row.orderNumber} width={widths.order} align="center" />
-                    <Cell text={row.amount} width={widths.amount} align="right" />
-                    <Cell text={row.paid} width={widths.paid} align="right" />
-                    <Cell text={row.credit} width={widths.credit} align="right" credit />
-                    <Cell
-                      text={row.status}
-                      width={widths.status}
-                      align="center"
-                      statusTone={row.statusTone}
-                      last={recipients.length === 0}
-                    />
-                    {row.payments.map((value, paymentIndex) => (
+                    {columns.map((column, columnIndex) => (
                       <Cell
-                        key={`${row.orderNumber}-payment-${paymentIndex}`}
-                        text={value}
+                        key={column.key}
+                        text={(row[column.key] as string) || ''}
+                        width={column.width}
+                        align={column.align}
+                        credit={column.key === 'credit'}
+                        statusTone={column.key === 'status' ? row.statusTone : undefined}
+                        last={
+                          visibleRecipients.length === 0 &&
+                          columnIndex === columns.length - 1
+                        }
+                      />
+                    ))}
+                    {visibleRecipients.map((recipient, recipientIndex) => (
+                      <Cell
+                        key={`${row.orderNumber}-payment-${recipient.index}`}
+                        text={row.payments[recipient.index] || ''}
                         align="right"
-                        last={paymentIndex === row.payments.length - 1}
+                        last={recipientIndex === visibleRecipients.length - 1}
                       />
                     ))}
                   </View>
@@ -541,66 +595,50 @@ export function ProfitPlanillaPdf({
 
             {isLast && (
               <View style={styles.totalsRow} wrap={false}>
-                <Text
-                  style={[
-                    styles.totalCell,
-                    {
-                      width:
-                        widths.date +
-                        widths.customer +
-                        widths.detail +
-                        widths.pu +
-                        widths.materials +
-                        widths.pm,
-                    },
-                  ]}
-                >
-                  {labels.totals.toUpperCase()}
-                </Text>
-                <Text style={[styles.totalCell, styles.right, { width: widths.utility }]}>
-                  {totals.utility}
-                </Text>
-                <Text style={[styles.totalCell, { width: widths.expenses }]} />
-                <Text
-                  style={[styles.totalCell, styles.right, { width: widths.expenseAmount }]}
-                >
-                  {totals.expenses}
-                </Text>
-                <Text style={[styles.totalCell, { width: widths.order }]} />
-                <Text style={[styles.totalCell, styles.right, { width: widths.amount }]}>
-                  {totals.amount}
-                </Text>
-                <Text style={[styles.totalCell, styles.right, { width: widths.paid }]}>
-                  {totals.paid}
-                </Text>
-                <Text
-                  style={[
-                    styles.totalCell,
-                    styles.right,
-                    { width: widths.credit },
-                    styles.creditCell,
-                  ]}
-                >
-                  {totals.credit}
-                </Text>
-                <Text
-                  style={[
-                    styles.totalCell,
-                    { width: widths.status },
-                    recipients.length === 0 ? styles.cellLast : {},
-                  ]}
-                />
-                {totals.payments.map((value, index) => (
+                {labelSpan > 0 && (
                   <Text
-                    key={`total-payment-${index}`}
+                    style={[
+                      styles.totalCell,
+                      { width: labelWidth },
+                      labelSpan === columns.length && visibleRecipients.length === 0
+                        ? styles.cellLast
+                        : {},
+                    ]}
+                  >
+                    {labels.totals.toUpperCase()}
+                  </Text>
+                )}
+                {columns.slice(labelSpan).map((column, index) => {
+                  const value = totalValues[column.key] || ''
+                  const isLast =
+                    visibleRecipients.length === 0 &&
+                    index === columns.length - labelSpan - 1
+                  return (
+                    <Text
+                      key={`total-${column.key}`}
+                      style={[
+                        styles.totalCell,
+                        value ? styles.right : {},
+                        { width: column.width },
+                        column.key === 'credit' ? styles.creditCell : {},
+                        isLast ? styles.cellLast : {},
+                      ]}
+                    >
+                      {value}
+                    </Text>
+                  )
+                })}
+                {visibleRecipients.map((recipient, index) => (
+                  <Text
+                    key={`total-payment-${recipient.index}`}
                     style={[
                       styles.totalCell,
                       styles.right,
                       { flex: 1 },
-                      index === totals.payments.length - 1 ? styles.cellLast : {},
+                      index === visibleRecipients.length - 1 ? styles.cellLast : {},
                     ]}
                   >
-                    {value}
+                    {totals.payments[recipient.index] || ''}
                   </Text>
                 ))}
               </View>
@@ -632,7 +670,7 @@ export function ProfitPlanillaPdf({
         )
       })}
       {expenses.length > 0 && (
-        <Page size="A4" orientation="landscape" style={styles.page}>
+        <Page size="LETTER" orientation="landscape" style={styles.page}>
           <View style={styles.header}>
             <View style={styles.logo}>
               {logoDataUri ? (
