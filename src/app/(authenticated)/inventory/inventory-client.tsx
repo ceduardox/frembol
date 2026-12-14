@@ -610,7 +610,7 @@ export function InventoryClient({
         {...tableNav.containerProps}
       >
         <TableContextMenuHint />
-        <Table containerClassName="min-h-0 flex-1">
+        <Table containerClassName="min-h-0 flex-1" className="text-xs">
           <TableHeader sticky>
             <TableRow>
               <TableHead className="w-[40px]">
@@ -745,14 +745,14 @@ export function InventoryClient({
                         </TableCell>
                         <TableCell>
                           {part.partNumber ? (
-                            <span className="font-mono text-sm">{part.partNumber}</span>
+                            <span className="font-mono text-xs">{part.partNumber}</span>
                           ) : (
                             <span className="text-muted-foreground">-</span>
                           )}
                         </TableCell>
                         <TableCell className="hidden lg:table-cell">
                           {part.barcode ? (
-                            <span className="font-mono text-sm">{part.barcode}</span>
+                            <span className="font-mono text-xs">{part.barcode}</span>
                           ) : (
                             <span className="text-muted-foreground">-</span>
                           )}
@@ -788,7 +788,7 @@ export function InventoryClient({
                           <div className="flex items-center gap-2">
                             <span>{formatQuantity(part.quantity, part.unit)}</span>
                             {isLow && (
-                              <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                              <Badge variant="destructive" className="text-[9px] px-1.5 py-0">
                                 {t('table.low')}
                               </Badge>
                             )}
@@ -808,7 +808,7 @@ export function InventoryClient({
                               <div>
                                 {formatCurrency(effective, currencyCode)}
                                 {margin !== null && (
-                                  <span className="block text-[10px] text-muted-foreground">
+                                  <span className="block text-[9px] text-muted-foreground">
                                     {margin}%
                                   </span>
                                 )}

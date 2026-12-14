@@ -6,6 +6,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Download,
   FileText,
   List,
   Loader2,
@@ -31,6 +32,14 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import {
   createExpense,
   deleteExpense,
@@ -101,6 +110,7 @@ export function ExpensesClient({
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(`${initialFrom}T12:00:00`))
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [pdfLoading, setPdfLoading] = useState(false)
 
   const [expenses, setExpenses] = useState(initialData.expenses)
   const [total, setTotal] = useState(initialData.total)
@@ -193,6 +203,31 @@ export function ExpensesClient({
   const openCreate = () => {
     resetForm()
     setOpen(true)
+  }
+
+  const openPdf = async () => {
+    if (pdfLoading) return
+    setPdfLoading(true)
+    try {
+      const response = await fetch(
+        `/api/protected/reports/expenses-pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+      )
+      if (!response.ok) throw new Error('failed')
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const tab = window.open(url, '_blank')
+      if (!tab) {
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `gastos-${from}-${to}.pdf`
+        link.click()
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch {
+      toast.error(t('failed'))
+    } finally {
+      setPdfLoading(false)
+    }
   }
 
   const openEdit = (expense: ExpenseRow) => {
@@ -357,10 +392,20 @@ export function ExpensesClient({
         description={t('description')}
         badge={expenses.length || undefined}
         action={
-          <Button onClick={openCreate} disabled={isPending}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('add')}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={openPdf} disabled={pdfLoading}>
+              {pdfLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="mr-2 h-4 w-4" />
+              )}
+              PDF
+            </Button>
+            <Button onClick={openCreate} disabled={isPending}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t('add')}
+            </Button>
+          </div>
         }
         contentClassName="p-0"
       >
@@ -372,53 +417,79 @@ export function ExpensesClient({
         {expenses.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{t('empty')}</p>
         ) : (
-          <div className="divide-y">
-            {expenses.map((expense) => (
-              <div key={expense.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">
-                    {expense.description || categoryLabel(expense.category)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDate(expense.date)} · {categoryLabel(expense.category)}
-                    {expense.paymentMethod ? ` · ${paymentMethodLabel(expense.paymentMethod)}` : ''}
-                  </p>
-                </div>
-                <span className="font-semibold tabular-nums">{formatCurrency(expense.amount)}</span>
-                {expense.receiptUrl && (
-                  <a
-                    href={expense.receiptUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-muted-foreground hover:text-foreground"
-                    title={t('viewReceipt')}
-                  >
-                    <FileText className="h-4 w-4" />
-                  </a>
-                )}
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => openEdit(expense)}
-                    disabled={isPending}
-                    aria-label={tc('buttons.edit')}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleDelete(expense)}
-                    disabled={isPending}
-                    aria-label={tc('buttons.delete')}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+          <Table className="text-xs">
+            <TableHeader sticky>
+              <TableRow>
+                <TableHead className="w-[110px]">{t('date')}</TableHead>
+                <TableHead className="w-[150px]">{t('category')}</TableHead>
+                <TableHead>{t('descriptionLabel')}</TableHead>
+                <TableHead className="w-[140px]">{t('paymentMethod')}</TableHead>
+                <TableHead className="w-[80px]">{t('receipt')}</TableHead>
+                <TableHead className="w-[110px] text-right">{t('amount')}</TableHead>
+                <TableHead className="w-[88px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {expenses.map((expense) => (
+                <TableRow key={expense.id}>
+                  <TableCell className="font-mono text-[10px] text-muted-foreground">
+                    {formatDate(expense.date)}
+                  </TableCell>
+                  <TableCell>{categoryLabel(expense.category)}</TableCell>
+                  <TableCell className="truncate font-medium">
+                    {expense.description || '-'}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {expense.paymentMethod
+                      ? paymentMethodLabel(expense.paymentMethod)
+                      : '-'}
+                  </TableCell>
+                  <TableCell>
+                    {expense.receiptUrl ? (
+                      <a
+                        href={expense.receiptUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-muted-foreground hover:text-foreground inline-flex"
+                        title={t('viewReceipt')}
+                      >
+                        <FileText className="h-4 w-4" />
+                      </a>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {formatCurrency(expense.amount)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => openEdit(expense)}
+                        disabled={isPending}
+                        aria-label={tc('buttons.edit')}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive h-8 w-8"
+                        onClick={() => handleDelete(expense)}
+                        disabled={isPending}
+                        aria-label={tc('buttons.delete')}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </AppCard>
 

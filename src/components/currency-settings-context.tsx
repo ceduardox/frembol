@@ -49,8 +49,11 @@ export function useCurrencySettings() {
 export function useFormatCurrency() {
   const { currencyCode, currencyFormat } = useCurrencySettings()
   return useCallback(
-    (amount: number, codeOverride?: string) =>
-      formatCurrencyRaw(amount, codeOverride || currencyCode, currencyFormat),
+    (
+      amount: number,
+      codeOverride?: string,
+      options?: { trimZeroDecimals?: boolean; hideCurrency?: boolean }
+    ) => formatCurrencyRaw(amount, codeOverride || currencyCode, currencyFormat, options),
     [currencyCode, currencyFormat]
   )
 }

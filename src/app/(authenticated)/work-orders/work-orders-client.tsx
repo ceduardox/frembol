@@ -78,7 +78,7 @@ function CustomStatusChip({ status }: { status: { name: string; color: string } 
   return (
     <span
       className={cn(
-        'max-w-40 truncate rounded-full border px-2 py-0.5 text-xs font-medium',
+        'max-w-40 truncate rounded-full border px-2 py-0.5 text-[10px] font-medium',
         statusColorClasses(status.color).chip
       )}
     >
@@ -545,7 +545,7 @@ export function WorkOrdersClient({
         {/* Low-priority columns drop out at sm/md/lg; the min-width stops what
             is left from being squeezed to a few characters, scrolling the
             table sideways instead (the Table wrapper handles the overflow) */}
-        <Table containerClassName="min-h-0 flex-1" className="min-w-[36rem] table-fixed">
+        <Table containerClassName="min-h-0 flex-1" className="min-w-[36rem] table-fixed text-xs">
           <TableHeader sticky>
             <TableRow>
               {shows('invoice') && (
@@ -677,7 +677,7 @@ export function WorkOrdersClient({
                         })}
                       >
                         {shows('invoice') && (
-                          <TableCell className="hidden sm:table-cell font-mono text-xs text-muted-foreground">
+                          <TableCell className="hidden sm:table-cell font-mono text-[10px] text-muted-foreground">
                             {r.invoiceNumber || '-'}
                           </TableCell>
                         )}
@@ -685,17 +685,17 @@ export function WorkOrdersClient({
                           {r.vehicle ? (
                             <TableCellLink href={`/vehicles/${r.vehicle.id}`} block>
                               {r.vehicle.licensePlate && (
-                                <span className="font-mono text-sm font-medium">
+                                <span className="font-mono text-xs font-medium">
                                   {r.vehicle.licensePlate}
                                 </span>
                               )}
-                              <p className="truncate text-xs text-muted-foreground">
+                              <p className="truncate text-[10px] text-muted-foreground">
                                 {r.vehicle.year} {r.vehicle.make} {r.vehicle.model}
                               </p>
                             </TableCellLink>
                           ) : (
                             <div className="min-w-0">
-                              <p className="truncate text-xs text-muted-foreground">-</p>
+                              <p className="truncate text-[10px] text-muted-foreground">-</p>
                             </div>
                           )}
                         </TableCell>
@@ -717,7 +717,7 @@ export function WorkOrdersClient({
                           <div className="flex flex-wrap items-center gap-1">
                             <Badge
                               variant="outline"
-                              className={`text-xs ${statusColors[r.status] || ''}`}
+                              className={`text-[10px] ${statusColors[r.status] || ''}`}
                             >
                               {r.status}
                             </Badge>
@@ -725,15 +725,15 @@ export function WorkOrdersClient({
                           </div>
                         </TableCell>
                         {shows('tech') && (
-                          <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">
+                          <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">
                             {r.techName || '-'}
                           </TableCell>
                         )}
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="font-mono text-[10px]">
                           {formatDate(new Date(r.startDateTime ?? r.serviceDate))}
                         </TableCell>
                         {showsPromised && (
-                          <TableCell className="text-xs">
+                          <TableCell className="text-[10px]">
                             {r.promisedAt ? (
                               <span
                                 suppressHydrationWarning

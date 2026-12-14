@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/select'
 import { useDateSettings } from '@/components/date-settings-context'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { formatQuantity } from '@/lib/format-quantity'
 import { cn } from '@/lib/utils'
 import { getPaymentRecipients } from '@/features/payments/Actions/paymentRecipientActions'
 import { getExpenses } from '@/features/expenses/Actions/expenseActions'
@@ -134,7 +135,16 @@ export function ProfitPlanillaClient({
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
-  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(new Set())
+  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(
+    () =>
+      new Set([
+        'expense:date',
+        'expense:category',
+        'expense:description',
+        'expense:method',
+        'expense:amount',
+      ])
+  )
 
   const money = useCallback(
     (value: number) =>
@@ -234,18 +244,37 @@ export function ProfitPlanillaClient({
     dayLabel,
     t,
     periodExpensesTotal,
+    periodExpenses,
   ])
+
+  const materialExpenses = useMemo(
+    () =>
+      jobs.flatMap((job) =>
+        job.parts
+          .filter((part) => part.showInPdf !== false && part.unitCost * part.quantity > 0)
+          .map((part, index) => ({
+            id: `${job.id}-material-${index}`,
+            date: job.date,
+            category: t('materials'),
+            description: `${part.name} ×${formatQuantity(part.quantity)}`,
+            paymentMethod: null as string | null,
+            amount: part.unitCost * part.quantity,
+          }))
+      ),
+    [jobs, t]
+  )
 
   const baseColumns: Column[] = [
     { key: 'date', label: t('date'), weight: 5, align: 'center' },
     { key: 'customer', label: t('customer'), weight: 7 },
-    { key: 'detail', label: t('detail'), weight: 20 },
+    { key: 'detail', label: t('detail'), weight: 15 },
     { key: 'pu', label: t('planillaPu'), weight: 5, align: 'right' },
-    { key: 'materials', label: t('materials'), weight: 6 },
+    { key: 'materials', label: t('materials'), weight: 14 },
     { key: 'pm', label: t('planillaPm'), weight: 5, align: 'right' },
-    { key: 'expenses', label: t('expensesColumn'), weight: 21 },
+    { key: 'expenses', label: t('expensesColumn'), weight: 18 },
     { key: 'expenseAmount', label: t('expenseAmountColumn'), weight: 6, align: 'right' },
     { key: 'orderNumber', label: t('orderNumber'), weight: 8, align: 'center' },
+    { key: 'amount', label: t('workAmount'), weight: 6, align: 'right' },
     { key: 'utility', label: t('utility'), weight: 5, align: 'right' },
     { key: 'paid', label: t('paid'), weight: 5, align: 'right' },
     { key: 'credit', label: t('credit'), weight: 5, align: 'right' },
@@ -257,6 +286,13 @@ export function ProfitPlanillaClient({
     weight: 5,
     align: 'right',
   }))
+  const pdfExpenseColumns: Column[] = [
+    { key: 'expense:date', label: t('date'), weight: 1 },
+    { key: 'expense:category', label: te('category'), weight: 1 },
+    { key: 'expense:description', label: te('descriptionLabel'), weight: 1 },
+    { key: 'expense:method', label: te('paymentMethod'), weight: 1 },
+    { key: 'expense:amount', label: te('amount'), weight: 1 },
+  ]
   const allColumns = [...baseColumns, ...recipientColumns]
   const visibleColumns = allColumns.filter((column) => !hiddenColumns.has(column.key))
   const totalWeight = visibleColumns.reduce((sum, column) => sum + column.weight, 0)
@@ -393,6 +429,23 @@ export function ProfitPlanillaClient({
                     <span className="truncate">{column.label}</span>
                   </label>
                 ))}
+                <div className="border-t pt-2">
+                  <p className="text-muted-foreground mb-1 px-1.5 text-[11px] font-medium">
+                    {t('expenses')} (PDF)
+                  </p>
+                  {pdfExpenseColumns.map((column) => (
+                    <label
+                      key={column.key}
+                      className="hover:bg-muted/60 flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-xs"
+                    >
+                      <Checkbox
+                        checked={!hiddenColumns.has(column.key)}
+                        onCheckedChange={(checked) => toggleColumn(column.key, checked === true)}
+                      />
+                      <span className="truncate">{column.label}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
             </PopoverContent>
           </Popover>
@@ -655,6 +708,9 @@ export function ProfitPlanillaClient({
                       {!hiddenColumns.has('pm') && (
                         <MobileField label={t('planillaPm')} value={row.pm || '-'} />
                       )}
+                      {!hiddenColumns.has('amount') && (
+                        <MobileField label={t('workAmount')} value={row.amount} />
+                      )}
                       {!hiddenColumns.has('utility') && (
                         <MobileField label={t('utility')} value={row.utility} />
                       )}
@@ -691,6 +747,9 @@ export function ProfitPlanillaClient({
                 {t('totals')}
               </p>
               <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                {!hiddenColumns.has('amount') && (
+                  <MobileField label={t('workAmount')} value={model.totals.amount} />
+                )}
                 {!hiddenColumns.has('utility') && (
                   <MobileField label={t('utility')} value={model.totals.utility} />
                 )}
@@ -713,7 +772,7 @@ export function ProfitPlanillaClient({
             <DialogTitle>{t('expenses')}</DialogTitle>
             <DialogDescription>{t('expenseDetailDescription')}</DialogDescription>
           </DialogHeader>
-          {periodExpenses.length === 0 ? (
+          {periodExpenses.length === 0 && materialExpenses.length === 0 ? (
             <p className="text-muted-foreground py-8 text-center text-sm">{te('empty')}</p>
           ) : (
             <div className="overflow-hidden rounded-lg border">
@@ -728,6 +787,19 @@ export function ProfitPlanillaClient({
                   </tr>
                 </thead>
                 <tbody>
+                  {materialExpenses.map((expense) => (
+                    <tr key={expense.id} className="border-t">
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {dateLabel(expense.date.slice(0, 10))}
+                      </td>
+                      <td className="px-3 py-2">{expense.category}</td>
+                      <td className="text-muted-foreground px-3 py-2">{expense.description}</td>
+                      <td className="text-muted-foreground px-3 py-2">-</td>
+                      <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                        {money(expense.amount)}
+                      </td>
+                    </tr>
+                  ))}
                   {periodExpenses.map((expense) => (
                     <tr key={expense.id} className="border-t">
                       <td className="px-3 py-2 whitespace-nowrap">

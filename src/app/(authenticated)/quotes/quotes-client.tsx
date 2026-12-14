@@ -279,7 +279,7 @@ export function QuotesClient({
                 <div className="flex items-start justify-between gap-3">
                   <span className="min-w-0 flex-1 truncate font-medium">{q.title}</span>
                   <span className="shrink-0 font-semibold">
-                    {formatCurrency(q.totalAmount, currencyCode)}
+                    {formatCurrency(q.totalAmount, currencyCode, { trimZeroDecimals: true })}
                   </span>
                 </div>
                 {(q.customer || q.vehicle) && (
@@ -316,7 +316,7 @@ export function QuotesClient({
         {...tableNav.containerProps}
       >
         <TableContextMenuHint />
-        <Table containerClassName="min-h-0 flex-1" className="table-fixed">
+        <Table containerClassName="min-h-0 flex-1" className="table-fixed text-xs">
           <TableHeader sticky>
             <TableRow>
               <TableHead style={{ width: numberColumnWidth }}>
@@ -408,7 +408,7 @@ export function QuotesClient({
                       {...interactiveRow(() => router.push(`/quotes/${q.id}`))}
                     >
                       <TableCell
-                        className={`font-mono text-xs text-muted-foreground ${attentionClasses(q.status).edge}`}
+                        className={`font-mono text-[10px] text-muted-foreground ${attentionClasses(q.status).edge}`}
                       >
                         {q.quoteNumber || '-'}
                       </TableCell>
@@ -436,16 +436,16 @@ export function QuotesClient({
                           variant="outline"
                           // Wraps rather than spilling into the date column
                           // when a language's word is wider than the cell.
-                          className={`max-w-full whitespace-normal text-center text-xs leading-tight ${statusColors[q.status] || ''}`}
+                          className={`max-w-full whitespace-normal text-center text-[10px] leading-tight ${statusColors[q.status] || ''}`}
                         >
                           {quoteStatusLabel(q.status, tStatus)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="font-mono text-[10px]">
                         {formatDate(new Date(q.createdAt))}
                       </TableCell>
                       <TableCell className="text-right font-semibold">
-                        {formatCurrency(q.totalAmount, currencyCode)}
+                        {formatCurrency(q.totalAmount, currencyCode, { trimZeroDecimals: true })}
                       </TableCell>
                     </TableRow>
                   </ContextMenuTrigger>

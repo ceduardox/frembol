@@ -33,6 +33,7 @@ export interface PlanillaTotals {
   credit: string
   payments: string[]
   expenses: string
+  routeExpenses: string
   netUtility: string
 }
 
@@ -112,6 +113,17 @@ export function buildPlanillaModel(
       byDay.set(job.date, day)
     }
 
+    const materialExpenseItems = visibleParts
+      .map((part) => {
+        const cost = part.unitCost * part.quantity
+        return {
+          label: `Material · ${part.name}${part.partNumber ? ` · ${part.partNumber}` : ''} ×${formatQuantity(part.quantity)}`,
+          amount: options.money(cost),
+          cost,
+        }
+      })
+      .filter((item) => item.cost > 0)
+
     const row: ProfitPlanillaRow = {
       date: day.rows.length === 0 ? options.date(job.date) : '',
       customer: job.customer || '-',
@@ -135,8 +147,13 @@ export function buildPlanillaModel(
       credit: credit > 0 ? options.money(credit) : '',
       status: options.statusLabel(tone),
       statusTone: tone,
-      expenses: '',
-      expenseAmount: visibleParts.length ? options.money(partsCost) : '',
+      expenses: materialExpenseItems
+        .map((item) => `${item.label} — ${item.amount}`)
+        .join('\n'),
+      expenseItems: materialExpenseItems.length
+        ? materialExpenseItems.map((item) => ({ label: item.label, amount: item.amount }))
+        : undefined,
+      expenseAmount: partsCost > 0 ? options.money(partsCost) : '',
       payments: recipients.map((recipient) => {
         const value = paymentMap.get(recipient) ?? 0
         return value > 0 ? options.money(value) : ''
@@ -193,8 +210,9 @@ export function buildPlanillaModel(
     })
     const firstRow = day.rows[0]
     if (firstRow) {
-      firstRow.expenses = detail
-      firstRow.expenseItems = expenseItems
+      const existingText = firstRow.expenses
+      firstRow.expenses = [existingText, detail].filter(Boolean).join('\n')
+      firstRow.expenseItems = [...(firstRow.expenseItems ?? []), ...expenseItems]
       const rowCost = (rowCosts.get(firstRow) ?? 0) + dayExpenseTotal
       const rowUtility = (rowUtilities.get(firstRow) ?? 0) - dayExpenseTotal
       rowCosts.set(firstRow, rowCost)
@@ -229,6 +247,10 @@ export function buildPlanillaModel(
 
   const totalGastos = [...rowCosts.values()].reduce((sum, value) => sum + value, 0)
   const totalUtility = [...rowUtilities.values()].reduce((sum, value) => sum + value, 0)
+  const totalRouteExpenses = (options.expenses ?? []).reduce(
+    (sum, expense) => sum + expense.amount,
+    0
+  )
 
   return {
     days: [...byDay.values()].sort((a, b) =>
@@ -243,6 +265,7 @@ export function buildPlanillaModel(
       credit: options.money(totalCredit),
       payments: totalPayments.map((value) => (value > 0 ? options.money(value) : '')),
       expenses: options.money(totalGastos),
+      routeExpenses: options.money(totalRouteExpenses),
       netUtility: options.money(totalUtility),
     },
   }

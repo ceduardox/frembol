@@ -1,4 +1,4 @@
-import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+﻿import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 export type PlanillaStatusTone = 'pending' | 'partial' | 'paid'
 
@@ -56,6 +56,7 @@ export interface ProfitPlanillaPdfProps {
     credit: string
     payments: string[]
     expenses: string
+    routeExpenses?: string
     netUtility: string
   }
   labels: {
@@ -95,14 +96,15 @@ export interface ProfitPlanillaPdfProps {
 const widths = {
   date: 28,
   customer: 36,
-  detail: 78,
+  detail: 64,
   pu: 30,
-  materials: 40,
+  materials: 84,
   pm: 30,
   utility: 30,
-  expenses: 68,
+  expenses: 58,
   expenseAmount: 38,
   order: 44,
+  amount: 34,
   paid: 30,
   credit: 32,
   status: 36,
@@ -119,6 +121,7 @@ type BaseColumnKey =
   | 'expenses'
   | 'expenseAmount'
   | 'orderNumber'
+  | 'amount'
   | 'paid'
   | 'credit'
   | 'status'
@@ -140,6 +143,7 @@ const baseColumnDefs: BaseColumnDef[] = [
   { key: 'expenses', labelKey: 'expensesColumn', width: widths.expenses },
   { key: 'expenseAmount', labelKey: 'expenseAmountColumn', width: widths.expenseAmount, align: 'right' },
   { key: 'orderNumber', labelKey: 'orderNumber', width: widths.order, align: 'center' },
+  { key: 'amount', labelKey: 'amount', width: widths.amount, align: 'right' },
   { key: 'utility', labelKey: 'utility', width: widths.utility, align: 'right' },
   { key: 'paid', labelKey: 'paid', width: widths.paid, align: 'right' },
   { key: 'credit', labelKey: 'credit', width: widths.credit, align: 'right' },
@@ -149,6 +153,7 @@ const baseColumnDefs: BaseColumnDef[] = [
 const TOTAL_COLUMN_KEYS = new Set<BaseColumnKey>([
   'pm',
   'expenseAmount',
+  'amount',
   'utility',
   'paid',
   'credit',
@@ -163,7 +168,7 @@ const styles = StyleSheet.create({
   page: {
     padding: 22,
     fontFamily: 'Helvetica',
-    fontSize: 6.8,
+    fontSize: 5.2,
     color: '#111827',
   },
   header: {
@@ -184,7 +189,7 @@ const styles = StyleSheet.create({
   },
   logoText: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 7,
+    fontSize: 5.4,
     textAlign: 'center',
   },
   logoImage: {
@@ -197,7 +202,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 17,
+    fontSize: 14,
     letterSpacing: 0.8,
   },
   subtitle: {
@@ -208,11 +213,11 @@ const styles = StyleSheet.create({
     borderColor: '#6b7280',
     backgroundColor: '#ffe600',
     fontFamily: 'Helvetica-Bold',
-    fontSize: 7.5,
+    fontSize: 4.8,
     textAlign: 'center',
   },
   generated: {
-    fontSize: 6.5,
+    fontSize: 5.2,
     color: '#4b5563',
     textAlign: 'right',
     marginTop: 2,
@@ -234,7 +239,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 0.5,
     borderRightColor: '#111827',
     fontFamily: 'Helvetica-Bold',
-    fontSize: 6.2,
+    fontSize: 4.8,
     textAlign: 'center',
   },
   headLast: {
@@ -257,7 +262,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 4,
     fontFamily: 'Helvetica-Bold',
-    fontSize: 7,
+    fontSize: 5.4,
     textTransform: 'uppercase',
   },
   row: {
@@ -275,7 +280,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 0,
   },
   cellText: {
-    fontSize: 6.4,
+    fontSize: 4.9,
     lineHeight: 1.15,
   },
   center: {
@@ -311,7 +316,7 @@ const styles = StyleSheet.create({
     borderRightWidth: 0.5,
     borderRightColor: '#111827',
     fontFamily: 'Helvetica-Bold',
-    fontSize: 6.4,
+    fontSize: 4.9,
   },
   footer: {
     position: 'absolute',
@@ -322,7 +327,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 0.5,
     borderTopColor: '#cbd5e1',
     color: '#6b7280',
-    fontSize: 6,
+    fontSize: 4.8,
     textAlign: 'center',
   },
 })
@@ -476,6 +481,30 @@ export function ProfitPlanillaPdf({
   labels,
 }: ProfitPlanillaPdfProps) {
   const hidden = new Set(hiddenColumns)
+  const expenseColumnDefs: {
+    key: string
+    labelKey: keyof ProfitPlanillaPdfProps['labels']
+    width?: number
+    align?: 'left' | 'center' | 'right'
+    value: (expense: ProfitPlanillaExpense) => string
+  }[] = [
+    { key: 'expense:date', labelKey: 'date', width: 76, value: (e) => e.date },
+    { key: 'expense:category', labelKey: 'expenseCategory', width: 112, value: (e) => e.category },
+    {
+      key: 'expense:description',
+      labelKey: 'expenseDescription',
+      value: (e) => e.description || '-',
+    },
+    { key: 'expense:method', labelKey: 'expenseMethod', width: 92, value: (e) => e.method || '-' },
+    {
+      key: 'expense:amount',
+      labelKey: 'expenseAmount',
+      width: 82,
+      align: 'right',
+      value: (e) => e.amount,
+    },
+  ]
+  const visibleExpenseColumns = expenseColumnDefs.filter((column) => !hidden.has(column.key))
   const visibleBase = baseColumnDefs.filter((column) => !hidden.has(column.key))
   const visibleRecipients = recipients
     .map((name, index) => ({ name, index }))
@@ -497,6 +526,7 @@ export function ProfitPlanillaPdf({
   const totalValues: Partial<Record<BaseColumnKey, string>> = {
     pm: totals.pm,
     expenseAmount: totals.expenses,
+    amount: totals.amount,
     utility: totals.utility,
     paid: totals.paid,
     credit: totals.credit,
@@ -558,7 +588,7 @@ export function ProfitPlanillaPdf({
                 <View style={styles.dayRow} wrap={false}>
                   <Text style={styles.dayCell}>
                     {day.dayLabel}
-                    {day.dateLabel ? ` · ${day.dateLabel}` : ''}
+                    {day.dateLabel ? ` Â· ${day.dateLabel}` : ''}
                   </Text>
                 </View>
                 {day.rows.map((row, index) => (
@@ -650,10 +680,10 @@ export function ProfitPlanillaPdf({
                   marginTop: 7,
                 }}
               >
-                <Text style={{ fontSize: 7, color: '#4b5563' }}>
+                <Text style={{ fontSize: 5.4, color: '#4b5563' }}>
                   {labels.expenses}: <Text style={{ fontFamily: 'Helvetica-Bold' }}>{totals.expenses}</Text>
                 </Text>
-                <Text style={{ fontSize: 7, color: '#111827' }}>
+                <Text style={{ fontSize: 5.4, color: '#111827' }}>
                   {labels.netUtility}:{' '}
                   <Text style={{ fontFamily: 'Helvetica-Bold' }}>{totals.netUtility}</Text>
                 </Text>
@@ -666,7 +696,7 @@ export function ProfitPlanillaPdf({
           </Page>
         )
       })}
-      {expenses.length > 0 && (
+      {expenses.length > 0 && visibleExpenseColumns.length > 0 && (
         <Page size="LETTER" orientation="landscape" style={styles.page}>
           <View style={styles.header}>
             <View style={styles.logo}>
@@ -685,40 +715,59 @@ export function ProfitPlanillaPdf({
             </View>
           </View>
 
-          <View style={styles.table}>
-            <View style={styles.headRow}>
-              <Text style={[styles.headCell, { width: 76 }]}>{labels.date}</Text>
-              <Text style={[styles.headCell, { width: 112 }]}>{labels.expenseCategory}</Text>
-              <Text style={[styles.headCell, { flex: 1 }]}>{labels.expenseDescription}</Text>
-              <Text style={[styles.headCell, { width: 92 }]}>{labels.expenseMethod}</Text>
-              <Text style={[styles.headCell, { width: 82 }]}>{labels.expenseAmount}</Text>
-            </View>
-            {expenses.map((expense, index) => (
-              <View key={`${expense.date}-${index}`} style={styles.row} wrap={false}>
-                <View style={[styles.cell, { width: 76 }]}>
-                  <Text style={styles.cellText}>{expense.date}</Text>
-                </View>
-                <View style={[styles.cell, { width: 112 }]}>
-                  <Text style={styles.cellText}>{expense.category}</Text>
-                </View>
-                <View style={[styles.cell, { flex: 1 }]}>
-                  <Text style={styles.cellText}>{expense.description || '-'}</Text>
-                </View>
-                <View style={[styles.cell, { width: 92 }]}>
-                  <Text style={styles.cellText}>{expense.method || '-'}</Text>
-                </View>
-                <View style={[styles.cell, { width: 82 }]}>
-                  <Text style={[styles.cellText, styles.right]}>{expense.amount}</Text>
-                </View>
+          {visibleExpenseColumns.length > 0 && (
+            <View style={styles.table}>
+              <View style={styles.headRow}>
+                {visibleExpenseColumns.map((column) => (
+                  <Text
+                    key={column.key}
+                    style={[styles.headCell, column.width ? { width: column.width } : { flex: 1 }]}
+                  >
+                    {labels[column.labelKey]}
+                  </Text>
+                ))}
               </View>
-            ))}
-            <View style={styles.totalsRow}>
-              <Text style={[styles.totalCell, { flex: 1 }]}>{labels.totals.toUpperCase()}</Text>
-              <Text style={[styles.totalCell, styles.right, { width: 82 }]}>
-                {totals.expenses}
-              </Text>
+              {expenses.map((expense, index) => (
+                <View key={`${expense.date}-${index}`} style={styles.row} wrap={false}>
+                  {visibleExpenseColumns.map((column) => (
+                    <View
+                      key={column.key}
+                      style={[styles.cell, column.width ? { width: column.width } : { flex: 1 }]}
+                    >
+                      <Text
+                        style={[
+                          styles.cellText,
+                          column.align === 'right' ? styles.right : {},
+                        ]}
+                      >
+                        {column.value(expense)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ))}
+              <View style={styles.totalsRow}>
+                {visibleExpenseColumns
+                  .filter((column) => column.key !== 'expense:amount')
+                  .map((column, index) => (
+                    <Text
+                      key={column.key}
+                      style={[
+                        styles.totalCell,
+                        column.width ? { width: column.width } : { flex: 1 },
+                      ]}
+                    >
+                      {index === 0 ? labels.totals.toUpperCase() : ''}
+                    </Text>
+                  ))}
+                {visibleExpenseColumns.some((column) => column.key === 'expense:amount') && (
+                  <Text style={[styles.totalCell, styles.right, { width: 82 }]}>
+                    {totals.routeExpenses ?? totals.expenses}
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
+          )}
 
           <Text style={styles.footer} fixed>
             {labels.footer}

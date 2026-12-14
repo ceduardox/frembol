@@ -106,7 +106,7 @@
     "mileageMarine": "Horas de Motor",
     "status": "Estado",
     "technician": "Técnico",
-    "invoiceNumber": "Número de Factura",
+    "invoiceNumber": "O.T. (Orden de Trabajo)",
     "invoiceDate": "Fecha de factura",
     "invoiceDueDate": "Fecha de vencimiento",
     "typeOptions": {

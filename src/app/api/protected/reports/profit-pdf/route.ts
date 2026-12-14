@@ -15,6 +15,7 @@ import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
 import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
 import { buildPlanillaModel } from '@/features/salaries/Lib/planilla'
 import { ProfitPlanillaPdf } from '@/features/salaries/Pdf/ProfitPlanillaPdf'
+import { getCachedPdf, pdfCacheKey, setCachedPdf } from '@/lib/pdf-cache'
 
 
 async function loadLogo(path: string | undefined) {
@@ -91,6 +92,30 @@ export async function GET(request: Request) {
   }
 
   const settingsMap = Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))
+  const cacheKey = pdfCacheKey({
+    organizationId: ctx.organizationId,
+    from,
+    to,
+    locale,
+    settingsMap,
+    recipients: recipientsSetting,
+    rows: jobsResult.data.rows,
+    expenses:
+      expensesResult.success && expensesResult.data
+        ? { expenses: expensesResult.data.expenses, total: expensesResult.data.total }
+        : null,
+    hiddenColumns,
+  })
+  const cached = getCachedPdf(cacheKey)
+  if (cached) {
+    return new NextResponse(new Uint8Array(cached), {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="planilla-${from}-${to}.pdf"`,
+        'Cache-Control': 'no-store, max-age=0, must-revalidate',
+      },
+    })
+  }
   const logoDataUri = await loadLogo(settingsMap['workshop.logo'])
 
   const currencyCode = resolveCurrencyCode(settingsMap['workshop.currencyCode'])
@@ -200,8 +225,9 @@ export async function GET(request: Request) {
   })
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const buffer = await renderToBuffer(element as any)
-  return new NextResponse(new Uint8Array(buffer), {
+  const buffer = new Uint8Array(await renderToBuffer(element as any))
+  setCachedPdf(cacheKey, buffer)
+  return new NextResponse(buffer, {
     headers: {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="planilla-${from}-${to}.pdf"`,

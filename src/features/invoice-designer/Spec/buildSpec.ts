@@ -868,6 +868,8 @@ function frembolCustomerVehicleBlock(
   const serviceTitle =
     data.fields['service_title'] || data.fields['service_type'] || data.fields['job_type'] || ''
   const vehicleMca =
+    data.meta?.number ||
+    data.fields['invoice_number'] ||
     data.fields['vehicle_name'] ||
     [data.fields['vehicle_make'], data.fields['vehicle_model']].filter(Boolean).join(' ') ||
     ''
@@ -1010,7 +1012,7 @@ function frembolCustomerVehicleBlock(
                 {
                   node: {
                     kind: 'text',
-                    text: 'MCA:',
+                    text: 'O.T.:',
                     style: { color: '#d32027', bold: true, fontSize: 8.5 },
                   },
                 },

@@ -204,7 +204,8 @@ export function InvoiceDetailsSection({
         <Input
           id="invoiceNumber"
           name="invoiceNumber"
-          placeholder="2026-1001"
+          placeholder="Ej. OT-2026-1001"
+          maxLength={60}
           defaultValue={initialData.invoiceNumber || ''}
         />
       </div>

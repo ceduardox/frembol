@@ -265,19 +265,19 @@ export default function BillingClient({
     switch (status.toLowerCase()) {
       case 'paid':
         return (
-          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 text-[10px]">
             {t('history.statusPaid')}
           </Badge>
         )
       case 'partial':
         return (
-          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">
+          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 text-[10px]">
             {t('history.statusPartial')}
           </Badge>
         )
       case 'unpaid':
         return (
-          <Badge className="bg-red-100 text-red-800 hover:bg-red-100">
+          <Badge className="bg-red-100 text-red-800 hover:bg-red-100 text-[10px]">
             {t('history.statusUnpaid')}
           </Badge>
         )
@@ -300,7 +300,7 @@ export default function BillingClient({
       const seen = record.lastViewedAt ? formatDate(new Date(record.lastViewedAt)) : ''
       return (
         <Badge
-          className="bg-sky-100 text-sky-800 hover:bg-sky-100"
+          className="bg-sky-100 text-sky-800 hover:bg-sky-100 text-[10px]"
           title={seen ? t('history.deliveryViewedOn', { date: seen }) : undefined}
         >
           {t('history.deliveryViewed')}
@@ -308,7 +308,7 @@ export default function BillingClient({
       )
     }
     if (state === 'sent') {
-      return <Badge variant="outline">{t('history.deliverySent')}</Badge>
+      return <Badge variant="outline" className="text-[10px]">{t('history.deliverySent')}</Badge>
     }
     return <span className="text-muted-foreground">{'\u2014'}</span>
   }
@@ -549,7 +549,7 @@ export default function BillingClient({
         className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-md border md:flex"
         {...tableNav.containerProps}
       >
-        <Table containerClassName="min-h-0 flex-1" className="table-fixed">
+        <Table containerClassName="min-h-0 flex-1" className="table-fixed text-xs">
           <TableHeader sticky>
             <TableRow>
               <TableHead className="w-[110px]">

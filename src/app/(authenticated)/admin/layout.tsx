@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const t = await getTranslations('admin')
 
   return (
-    <div className="flex h-svh flex-col">
+    <div className="flex min-h-svh flex-col md:h-svh">
       <PageHeader />
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 pt-0">
         <div className="shrink-0">
@@ -30,10 +30,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <p className="mt-1 text-muted-foreground">{t('layout.description')}</p>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-6 md:flex-row">
-          <aside className="w-full shrink-0 overflow-y-auto md:w-56 lg:w-64">
+          <aside className="w-full shrink-0 md:w-56 md:overflow-y-auto lg:w-64">
             <AdminNav />
           </aside>
-          <div className="flex min-w-0 flex-1 flex-col overflow-y-auto pb-8">{children}</div>
+          <div className="flex min-w-0 flex-1 flex-col md:min-h-0 md:overflow-y-auto md:pb-8">
+            {children}
+          </div>
         </div>
       </div>
     </div>

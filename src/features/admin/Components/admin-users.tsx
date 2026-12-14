@@ -212,7 +212,7 @@ export function AdminUsers({
       </div>
 
       {/* Card list (phones + small tablets) */}
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto md:hidden">
+      <div className="space-y-2 md:hidden">
         {data.users.length === 0 ? (
           <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
             {search ? t('users.noResults') : t('users.noUsers')}
@@ -324,7 +324,7 @@ export function AdminUsers({
         className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-lg border md:flex"
         {...tableNav.containerProps}
       >
-        <Table className="table-fixed" containerClassName="min-h-0 flex-1 overflow-x-hidden">
+        <Table className="table-fixed text-xs" containerClassName="min-h-0 flex-1 overflow-x-hidden">
           <TableHeader sticky>
             <TableRow>
               <TableHead className="w-[13%]">
@@ -423,12 +423,14 @@ export function AdminUsers({
                   </TableCell>
                   <TableCell>
                     {user.isSuperAdmin ? (
-                      <Badge variant="default" className="min-w-0 max-w-full gap-1">
+                      <Badge variant="default" className="min-w-0 max-w-full gap-1 text-[10px]">
                         <ShieldCheck className="h-3 w-3 shrink-0" />
                         <span className="truncate">{t('users.superAdmin')}</span>
                       </Badge>
                     ) : (
-                      <Badge variant="secondary">{t('users.user')}</Badge>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {t('users.user')}
+                      </Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-center">{user.organizationCount}</TableCell>
@@ -438,13 +440,13 @@ export function AdminUsers({
                     Date.now() - new Date(user.lastSeen).getTime() < 5 * 60 * 1000 ? (
                       <span className="flex items-center gap-1.5">
                         <OnlineDot lastSeen={user.lastSeen} />
-                        <span className="text-sm text-green-600 dark:text-green-400">
+                        <span className="text-xs text-green-600 dark:text-green-400">
                           {t('users.online')}
                         </span>
                       </span>
                     ) : (
                       <span
-                        className="block truncate text-sm text-muted-foreground"
+                        className="block truncate text-xs text-muted-foreground"
                         title={user.lastSeen ? formatDateTime(user.lastSeen) : undefined}
                       >
                         {user.lastSeen ? formatDateTime(user.lastSeen) : '—'}
