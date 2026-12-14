@@ -85,7 +85,7 @@ type Column = {
   align?: 'left' | 'right' | 'center'
 }
 
-const getStatusTone = (job: JobProfitRow) => planillaStatusTone(job.laborAmount, job.paid)
+const getStatusTone = (job: JobProfitRow) => planillaStatusTone(job.workAmount, job.paid)
 
 function matchesQuery(job: JobProfitRow, query: string) {
   if (!query) return true
@@ -243,11 +243,10 @@ export function ProfitPlanillaClient({
     { key: 'pu', label: t('planillaPu'), weight: 5, align: 'right' },
     { key: 'materials', label: t('materials'), weight: 6 },
     { key: 'pm', label: t('planillaPm'), weight: 5, align: 'right' },
-    { key: 'utility', label: t('utility'), weight: 5, align: 'right' },
     { key: 'expenses', label: t('expensesColumn'), weight: 21 },
     { key: 'expenseAmount', label: t('expenseAmountColumn'), weight: 6, align: 'right' },
     { key: 'orderNumber', label: t('orderNumber'), weight: 8, align: 'center' },
-    { key: 'amount', label: t('workAmount'), weight: 6, align: 'right' },
+    { key: 'utility', label: t('utility'), weight: 5, align: 'right' },
     { key: 'paid', label: t('paid'), weight: 5, align: 'right' },
     { key: 'credit', label: t('credit'), weight: 5, align: 'right' },
     { key: 'status', label: t('status'), weight: 7, align: 'center' },
@@ -414,19 +413,18 @@ export function ProfitPlanillaClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <SummaryMetric label={t('utility')} value={model.totals.utility} />
+      <div className="grid grid-cols-2 gap-3">
+        <SummaryMetric
+          label={t('utility')}
+          value={model.totals.utility}
+          tone={model.totals.utility.trim().startsWith('-') ? 'rose' : 'emerald'}
+        />
         <SummaryMetric
           label={t('expenses')}
           value={model.totals.expenses}
           tone="rose"
           onClick={() => setExpensesOpen(true)}
           action={t('viewDetail')}
-        />
-        <SummaryMetric
-          label={t('netUtility')}
-          value={model.totals.netUtility}
-          tone={model.totals.netUtility.trim().startsWith('-') ? 'rose' : 'emerald'}
         />
       </div>
       <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
@@ -500,6 +498,16 @@ export function ProfitPlanillaClient({
                           className="border-border/80 border px-2 py-2 text-right font-semibold tabular-nums"
                         >
                           {model.totals.payments[recipientIndex] || ''}
+                        </td>
+                      )
+                    }
+                    if (column.key === 'pm') {
+                      return (
+                        <td
+                          key={column.key}
+                          className="border-border/80 border px-2 py-2 text-right font-semibold tabular-nums"
+                        >
+                          {model.totals.pm}
                         </td>
                       )
                     }
@@ -650,9 +658,6 @@ export function ProfitPlanillaClient({
                       {!hiddenColumns.has('utility') && (
                         <MobileField label={t('utility')} value={row.utility} />
                       )}
-                      {!hiddenColumns.has('amount') && (
-                        <MobileField label={t('workAmount')} value={row.amount} />
-                      )}
                       {!hiddenColumns.has('paid') && (
                         <MobileField label={t('paid')} value={row.paid || '-'} />
                       )}
@@ -688,9 +693,6 @@ export function ProfitPlanillaClient({
               <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
                 {!hiddenColumns.has('utility') && (
                   <MobileField label={t('utility')} value={model.totals.utility} />
-                )}
-                {!hiddenColumns.has('amount') && (
-                  <MobileField label={t('workAmount')} value={model.totals.amount} />
                 )}
                 {!hiddenColumns.has('paid') && (
                   <MobileField label={t('paid')} value={model.totals.paid} />

@@ -103,7 +103,6 @@ const widths = {
   expenses: 68,
   expenseAmount: 38,
   order: 44,
-  amount: 34,
   paid: 30,
   credit: 32,
   status: 36,
@@ -120,7 +119,6 @@ type BaseColumnKey =
   | 'expenses'
   | 'expenseAmount'
   | 'orderNumber'
-  | 'amount'
   | 'paid'
   | 'credit'
   | 'status'
@@ -139,20 +137,19 @@ const baseColumnDefs: BaseColumnDef[] = [
   { key: 'pu', labelKey: 'pu', width: widths.pu, align: 'right' },
   { key: 'materials', labelKey: 'materials', width: widths.materials },
   { key: 'pm', labelKey: 'pm', width: widths.pm, align: 'right' },
-  { key: 'utility', labelKey: 'utility', width: widths.utility, align: 'right' },
   { key: 'expenses', labelKey: 'expensesColumn', width: widths.expenses },
   { key: 'expenseAmount', labelKey: 'expenseAmountColumn', width: widths.expenseAmount, align: 'right' },
   { key: 'orderNumber', labelKey: 'orderNumber', width: widths.order, align: 'center' },
-  { key: 'amount', labelKey: 'amount', width: widths.amount, align: 'right' },
+  { key: 'utility', labelKey: 'utility', width: widths.utility, align: 'right' },
   { key: 'paid', labelKey: 'paid', width: widths.paid, align: 'right' },
   { key: 'credit', labelKey: 'credit', width: widths.credit, align: 'right' },
   { key: 'status', labelKey: 'status', width: widths.status, align: 'center' },
 ]
 
 const TOTAL_COLUMN_KEYS = new Set<BaseColumnKey>([
-  'utility',
+  'pm',
   'expenseAmount',
-  'amount',
+  'utility',
   'paid',
   'credit',
 ])
@@ -498,9 +495,9 @@ export function ProfitPlanillaPdf({
     .slice(0, labelSpan)
     .reduce((sum, column) => sum + column.width, 0)
   const totalValues: Partial<Record<BaseColumnKey, string>> = {
-    utility: totals.utility,
+    pm: totals.pm,
     expenseAmount: totals.expenses,
-    amount: totals.amount,
+    utility: totals.utility,
     paid: totals.paid,
     credit: totals.credit,
   }

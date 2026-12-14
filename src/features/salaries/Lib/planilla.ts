@@ -74,21 +74,27 @@ export function buildPlanillaModel(
   )
   const byDay = new Map<string, ProfitPlanillaDay>()
   const totalPayments = recipients.map(() => 0)
+  const rowCosts = new Map<ProfitPlanillaRow, number>()
+  const rowUtilities = new Map<ProfitPlanillaRow, number>()
   let totalPm = 0
   let totalLabor = 0
+  let totalCharged = 0
   let totalPaid = 0
   let totalCredit = 0
 
   for (const job of sortedJobs) {
     const visibleParts = job.parts.filter((part) => part.showInPdf !== false)
+    const partsPrice = visibleParts.reduce((sum, part) => sum + part.total, 0)
     const partsCost = visibleParts.reduce(
       (sum, part) => sum + part.unitCost * part.quantity,
       0
     )
     const laborAmount = job.laborAmount
+    const charged = laborAmount + partsPrice
     const paid = job.paid
-    const credit = Math.max(0, laborAmount - paid)
-    const tone = planillaStatusTone(laborAmount, paid)
+    const credit = Math.max(0, charged - paid)
+    const tone = planillaStatusTone(charged, paid)
+    const rowUtility = laborAmount + partsPrice - partsCost
     const paymentMap = new Map<string, number>()
     for (const payment of job.payments) {
       const key = payment.receivedBy || options.unassignedLabel
@@ -121,24 +127,27 @@ export function buildPlanillaModel(
             )
             .join('\n')
         : '',
-      pm: visibleParts.length ? options.money(partsCost) : '',
-      utility: options.money(laborAmount - partsCost),
+      pm: visibleParts.length ? options.money(partsPrice) : '',
+      utility: options.money(rowUtility),
       orderNumber: job.orderNumber,
-      amount: options.money(laborAmount),
+      amount: options.money(charged),
       paid: paid > 0 ? options.money(paid) : '',
       credit: credit > 0 ? options.money(credit) : '',
       status: options.statusLabel(tone),
       statusTone: tone,
       expenses: '',
-      expenseAmount: '',
+      expenseAmount: visibleParts.length ? options.money(partsCost) : '',
       payments: recipients.map((recipient) => {
         const value = paymentMap.get(recipient) ?? 0
         return value > 0 ? options.money(value) : ''
       }),
     }
 
-    totalPm += partsCost
+    rowCosts.set(row, partsCost)
+    rowUtilities.set(row, rowUtility)
+    totalPm += partsPrice
     totalLabor += laborAmount
+    totalCharged += charged
     totalPaid += paid
     totalCredit += credit
     recipients.forEach((recipient, index) => {
@@ -173,9 +182,7 @@ export function buildPlanillaModel(
         return `${index + 1}. ${category}${description} — ${options.money(expense.amount)}`
       })
       .join('\n')
-    const amount = options.money(
-      dayExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-    )
+    const dayExpenseTotal = dayExpenses.reduce((sum, expense) => sum + expense.amount, 0)
     const expenseItems = dayExpenses.map((expense, index) => {
       const category = expense.category?.trim() || options.unassignedLabel
       const description = expense.description ? ` · ${expense.description}` : ''
@@ -188,16 +195,21 @@ export function buildPlanillaModel(
     if (firstRow) {
       firstRow.expenses = detail
       firstRow.expenseItems = expenseItems
-      firstRow.expenseAmount = amount
+      const rowCost = (rowCosts.get(firstRow) ?? 0) + dayExpenseTotal
+      const rowUtility = (rowUtilities.get(firstRow) ?? 0) - dayExpenseTotal
+      rowCosts.set(firstRow, rowCost)
+      rowUtilities.set(firstRow, rowUtility)
+      firstRow.expenseAmount = options.money(rowCost)
+      firstRow.utility = options.money(rowUtility)
     } else {
-      day.rows.push({
+      const row: ProfitPlanillaRow = {
         date: options.date(date),
         customer: '',
         detail: '',
         pu: '',
         materials: '',
         pm: '',
-        utility: '',
+        utility: options.money(-dayExpenseTotal),
         orderNumber: '',
         amount: '',
         paid: '',
@@ -206,11 +218,17 @@ export function buildPlanillaModel(
         statusTone: 'pending',
         expenses: detail,
         expenseItems,
-        expenseAmount: amount,
+        expenseAmount: options.money(dayExpenseTotal),
         payments: recipients.map(() => ''),
-      })
+      }
+      rowCosts.set(row, dayExpenseTotal)
+      rowUtilities.set(row, -dayExpenseTotal)
+      day.rows.push(row)
     }
   }
+
+  const totalGastos = [...rowCosts.values()].reduce((sum, value) => sum + value, 0)
+  const totalUtility = [...rowUtilities.values()].reduce((sum, value) => sum + value, 0)
 
   return {
     days: [...byDay.values()].sort((a, b) =>
@@ -219,13 +237,13 @@ export function buildPlanillaModel(
     recipients,
     totals: {
       pm: options.money(totalPm),
-      utility: options.money(totalLabor - totalPm),
-      amount: options.money(totalLabor),
+      utility: options.money(totalUtility),
+      amount: options.money(totalCharged),
       paid: options.money(totalPaid),
       credit: options.money(totalCredit),
       payments: totalPayments.map((value) => (value > 0 ? options.money(value) : '')),
-      expenses: options.money(options.expensesTotal ?? 0),
-      netUtility: options.money(totalLabor - totalPm - (options.expensesTotal ?? 0)),
+      expenses: options.money(totalGastos),
+      netUtility: options.money(totalUtility),
     },
   }
 }
