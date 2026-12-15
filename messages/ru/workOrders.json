@@ -29,6 +29,7 @@
       "customer": "Клиент",
       "title": "Название",
       "status": "Статус",
+      "payment": "Payment",
       "tech": "Механик",
       "date": "Дата",
       "total": "Итого",

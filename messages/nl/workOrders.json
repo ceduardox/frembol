@@ -29,6 +29,7 @@
       "customer": "Klant",
       "title": "Titel",
       "status": "Status",
+      "payment": "Payment",
       "tech": "Technicus",
       "date": "Datum",
       "total": "Totaal",

@@ -29,6 +29,7 @@
       "customer": "Klientas",
       "title": "Pavadinimas",
       "status": "Būsena",
+      "payment": "Payment",
       "tech": "Technikas",
       "date": "Data",
       "total": "Suma",

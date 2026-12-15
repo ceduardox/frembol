@@ -95,6 +95,8 @@ interface WorkOrder {
   /** One of the workshop's own statuses, under the stage `status` names. */
   customStatus?: { name: string; color: string } | null
   totalAmount: number
+  totalPaid: number
+  paymentStatus: 'paid' | 'partial' | 'unpaid'
   cost: number
   serviceDate: Date
   startDateTime: Date | null
@@ -232,6 +234,19 @@ export function WorkOrdersClient({
     Boolean
   ).length
   const t = useTranslations('workOrders.list')
+  const tBilling = useTranslations('billing.history')
+  const paymentLabel = (value: WorkOrder['paymentStatus']) =>
+    value === 'paid'
+      ? tBilling('statusPaid')
+      : value === 'partial'
+        ? tBilling('statusPartial')
+        : tBilling('statusUnpaid')
+  const paymentBadgeClass = (value: WorkOrder['paymentStatus']) =>
+    value === 'paid'
+      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+      : value === 'partial'
+        ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+        : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
   const [navigatingId, setNavigatingId] = useState<string | null>(null)
   const [showPicker, setShowPicker] = useState(false)
   const [pickerStep, setPickerStep] = useState<'select' | 'sale'>('select')
@@ -514,6 +529,12 @@ export function WorkOrdersClient({
                       {r.status}
                     </Badge>
                     {r.customStatus && <CustomStatusChip status={r.customStatus} />}
+                    <Badge
+                      variant="outline"
+                      className={cn('text-[10px]', paymentBadgeClass(r.paymentStatus))}
+                    >
+                      {paymentLabel(r.paymentStatus)}
+                    </Badge>
                     <span className="font-mono">
                       {formatDate(new Date(r.startDateTime ?? r.serviceDate))}
                     </span>
@@ -602,6 +623,7 @@ export function WorkOrdersClient({
                   <SortIcon column="status" />
                 </button>
               </TableHead>
+              <TableHead className="w-[90px]">{t('table.payment')}</TableHead>
               {shows('tech') && (
                 <TableHead className="hidden w-[12%] lg:table-cell">
                   <button
@@ -723,6 +745,14 @@ export function WorkOrdersClient({
                             </Badge>
                             {r.customStatus && <CustomStatusChip status={r.customStatus} />}
                           </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant="outline"
+                            className={cn('text-[10px]', paymentBadgeClass(r.paymentStatus))}
+                          >
+                            {paymentLabel(r.paymentStatus)}
+                          </Badge>
                         </TableCell>
                         {shows('tech') && (
                           <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">

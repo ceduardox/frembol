@@ -29,6 +29,7 @@
       "customer": "Kunde",
       "title": "Titel",
       "status": "Status",
+      "payment": "Payment",
       "tech": "Techniker",
       "date": "Datum",
       "total": "Gesamt",

@@ -29,6 +29,7 @@
       "customer": "Müşteri",
       "title": "Başlık",
       "status": "Durum",
+      "payment": "Payment",
       "tech": "Teknisyen",
       "date": "Tarih",
       "total": "Toplam",

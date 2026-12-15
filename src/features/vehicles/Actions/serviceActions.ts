@@ -1318,6 +1318,7 @@ export async function getWorkOrders(params: {
           include: {
             // The workshop's own status, shown beside the stage in the list.
             customStatus: { select: { name: true, color: true } },
+            payments: { select: { amount: true } },
             customer: { select: { id: true, name: true, email: true, phone: true } },
             vehicle: {
               select: {
@@ -1380,8 +1381,26 @@ export async function getWorkOrders(params: {
         counts[g.status] = g._count
       }
 
+      const recordsWithPayment = records.map((record) => {
+        const effectiveTotal = record.totalAmount > 0 ? record.totalAmount : record.cost
+        const paidFromPayments = record.payments.reduce((sum, payment) => sum + payment.amount, 0)
+        const paid = record.manuallyPaid ? effectiveTotal : paidFromPayments
+        const paymentStatus: 'paid' | 'partial' | 'unpaid' =
+          record.manuallyPaid || (effectiveTotal > 0 && paid >= effectiveTotal - 0.005)
+            ? 'paid'
+            : paid > 0
+              ? 'partial'
+              : 'unpaid'
+        const { payments: _payments, ...rest } = record
+        return {
+          ...rest,
+          totalPaid: Math.round(paid * 100) / 100,
+          paymentStatus,
+        }
+      })
+
       return {
-        records,
+        records: recordsWithPayment,
         total,
         page,
         pageSize,

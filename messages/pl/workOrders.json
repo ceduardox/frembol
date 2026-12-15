@@ -29,6 +29,7 @@
       "customer": "Klient",
       "title": "Tytuł",
       "status": "Status",
+      "payment": "Payment",
       "tech": "Technik",
       "date": "Data",
       "total": "Razem",
