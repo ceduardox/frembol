@@ -131,6 +131,7 @@
     "adminPanel": "Admin Panel",
     "organizations": "Organizations",
     "noOrganization": "No organization",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Add New Company",
     "companyName": "Company Name",
     "companyPlaceholder": "e.g. Joe's Auto Repair",

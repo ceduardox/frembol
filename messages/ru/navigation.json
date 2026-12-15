@@ -131,6 +131,7 @@
     "adminPanel": "Панель администратора",
     "organizations": "Организации",
     "noOrganization": "Нет организации",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Добавить новую компанию",
     "companyName": "Название компании",
     "companyPlaceholder": "напр. Автосервис Ивана",

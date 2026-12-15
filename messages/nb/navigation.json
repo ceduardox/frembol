@@ -131,6 +131,7 @@
     "adminPanel": "Adminpanel",
     "organizations": "Organisasjoner",
     "noOrganization": "Ingen organisasjon",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Legg til nytt firma",
     "companyName": "Firmanavn",
     "companyPlaceholder": "f.eks. Olas Bilverksted",

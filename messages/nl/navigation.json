@@ -131,6 +131,7 @@
     "adminPanel": "Beheerpaneel",
     "organizations": "Organisaties",
     "noOrganization": "Geen organisatie",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Nieuw bedrijf toevoegen",
     "companyName": "Bedrijfsnaam",
     "companyPlaceholder": "bijv. Jans Autogarage",

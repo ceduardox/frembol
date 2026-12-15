@@ -131,6 +131,7 @@
     "adminPanel": "Panel administracyjny",
     "organizations": "Organizacje",
     "noOrganization": "Brak organizacji",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Dodaj nową firmę",
     "companyName": "Nazwa firmy",
     "companyPlaceholder": "np. Warsztat Kowalskiego",

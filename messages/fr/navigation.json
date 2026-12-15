@@ -131,6 +131,7 @@
     "adminPanel": "Panneau d'administration",
     "organizations": "Organisations",
     "noOrganization": "Aucune organisation",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Ajouter une nouvelle entreprise",
     "companyName": "Nom de l'entreprise",
     "companyPlaceholder": "ex. Garage Auto Dupont",

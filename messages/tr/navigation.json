@@ -131,6 +131,7 @@
     "adminPanel": "Yönetici Paneli",
     "organizations": "Kuruluşlar",
     "noOrganization": "Kuruluş yok",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Yeni Şirket Ekle",
     "companyName": "Şirket Adı",
     "companyPlaceholder": "ör. Ali'nin Oto Tamircisi",

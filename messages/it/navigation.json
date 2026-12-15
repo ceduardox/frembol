@@ -131,6 +131,7 @@
     "adminPanel": "Pannello di amministrazione",
     "organizations": "Organizzazioni",
     "noOrganization": "Nessuna organizzazione",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Aggiungi nuova azienda",
     "companyName": "Nome azienda",
     "companyPlaceholder": "es. Officina Mario Rossi",

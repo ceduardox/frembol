@@ -441,7 +441,12 @@ export function AppSidebar({
       : null)
 
   const handleSwitchOrg = async (orgId: string) => {
-    await switchOrganization(orgId)
+    if (orgId === activeOrgId) return
+    const result = await switchOrganization(orgId)
+    if (!result.success) {
+      toast.error(result.error || t('sidebar.switchOrgFailed'))
+      return
+    }
     router.refresh()
   }
 

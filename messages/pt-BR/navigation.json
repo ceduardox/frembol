@@ -131,6 +131,7 @@
     "adminPanel": "Painel Admin",
     "organizations": "Organizações",
     "noOrganization": "Sem organização",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Adicionar Nova Empresa",
     "companyName": "Nome da Empresa",
     "companyPlaceholder": "ex. Oficina do João",

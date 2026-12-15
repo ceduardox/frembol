@@ -39,6 +39,9 @@ export async function switchOrganization(organizationId: string) {
     maxAge: 60 * 60 * 24 * 365,
   })
 
-  revalidatePath('/')
+  // Every screen under the authenticated shell belongs to the chosen workshop.
+  // Invalidating the whole layout clears server/router caches for all routes,
+  // not only the dashboard, so prefetched pages cannot show the old workshop.
+  revalidatePath('/', 'layout')
   return { success: true }
 }

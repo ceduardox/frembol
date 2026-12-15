@@ -131,6 +131,7 @@
     "adminPanel": "Panel de administración",
     "organizations": "Organizaciones",
     "noOrganization": "Sin organización",
+    "switchOrgFailed": "No se pudo cambiar de organización",
     "addNewCompany": "Añadir nueva empresa",
     "companyName": "Nombre de la empresa",
     "companyPlaceholder": "ej. Taller Mecánico López",

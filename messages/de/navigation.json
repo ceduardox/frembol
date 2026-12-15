@@ -131,6 +131,7 @@
     "adminPanel": "Admin-Panel",
     "organizations": "Organisationen",
     "noOrganization": "Keine Organisation",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Neues Unternehmen hinzufügen",
     "companyName": "Unternehmensname",
     "companyPlaceholder": "z.B. Müllers Autowerkstatt",

@@ -131,6 +131,7 @@
     "adminPanel": "Administravimo skydelis",
     "organizations": "Organizacijos",
     "noOrganization": "Nėra organizacijos",
+    "switchOrgFailed": "Could not switch organization",
     "addNewCompany": "Pridėti naują įmonę",
     "companyName": "Įmonės pavadinimas",
     "companyPlaceholder": "pvz., Jono autoservisas",

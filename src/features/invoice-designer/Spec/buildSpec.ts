@@ -867,13 +867,10 @@ function frembolCustomerVehicleBlock(
   const customerPhone = data.fields['customer_phone'] || data.fields['phone'] || ''
   const serviceTitle =
     data.fields['service_title'] || data.fields['service_type'] || data.fields['job_type'] || ''
-  const vehicleMca =
-    data.fields['ot_number'] ||
-    data.meta?.number ||
-    data.fields['invoice_number'] ||
-    data.fields['vehicle_name'] ||
-    [data.fields['vehicle_make'], data.fields['vehicle_model']].filter(Boolean).join(' ') ||
-    ''
+  // The O.T. field is the workshop's own editable reference; when it has not
+  // been filled in the sheet leaves the line blank instead of borrowing the
+  // generated invoice/order number.
+  const vehicleMca = data.fields['ot_number']?.trim() || ''
   const plate =
     data.meta?.plate ||
     (data.fields['license_plate']
