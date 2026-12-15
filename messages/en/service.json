@@ -107,6 +107,7 @@
     "status": "Status",
     "technician": "Technician",
     "invoiceNumber": "Invoice Number",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Invoice Date",
     "invoiceDueDate": "Due Date",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Not set",
     "noCustomer": "No customer on this work order.",
     "invoiceTitle": "Invoice & payment",
-    "filesTitle": "Files & media",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Activity",
       "messageSent": "Message sent to the customer",

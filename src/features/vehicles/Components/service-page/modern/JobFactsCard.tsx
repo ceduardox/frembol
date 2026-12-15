@@ -57,9 +57,9 @@ function initials(name: string): string {
 
 /** A name that leads to its own page: plain until hovered, so the card does not read as a list of links. */
 const nameLink =
-  'rounded-sm underline-offset-2 transition-colors hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'rounded-sm underline-offset-2 transition-colors hover:text-sky-600 dark:hover:text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-const factLabel = 'text-[11px] font-medium uppercase tracking-wider text-muted-foreground'
+const factLabel = 'text-[11px] font-medium uppercase tracking-wider text-sky-700/75 dark:text-sky-300/70'
 
 /** Whether "More info" was left open, per browser. */
 const INFO_OPEN_KEY = 'torqvoice:workOrderVehicleInfoOpen'
@@ -138,7 +138,7 @@ function CopyPlate({ plate, label }: { plate: string; label: string }) {
       aria-label={name}
       title={name}
       data-testid="copy-plate"
-      className="relative shrink-0 cursor-copy rounded border-2 border-foreground px-2 py-0.5 font-mono text-sm font-medium tracking-wider transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="relative shrink-0 cursor-copy rounded border-2 border-sky-500/60 bg-sky-500/5 px-2 py-0.5 font-mono text-sm font-medium tracking-wider text-sky-700 transition-colors hover:border-sky-500 hover:bg-sky-500/10 dark:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className={cn(copied && 'invisible')}>{plate}</span>
       {copied && (
@@ -214,7 +214,7 @@ export function JobFactsCard({
   return (
     <section
       data-testid="job-facts"
-      className="@container rounded-lg border border-card-edge bg-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_32px_-16px_rgb(0_0_0/0.18)]"
+      className="@container rounded-lg border border-sky-500/30 bg-gradient-to-br from-sky-500/[0.05] via-card to-card text-card-foreground shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_32px_-16px_rgb(14_165_233/0.22)]"
     >
       {/* Two columns, and "More info" as a second row of the same grid: the
           line above the details runs straight across both halves whatever
@@ -222,15 +222,15 @@ export function JobFactsCard({
           (the order classes), and from @xl the cells fall back to their
           document order, summaries first. */}
       <div className="grid grid-cols-1 @xl:grid-cols-2">
-        <div className="order-1 space-y-2 border-card-edge px-4 py-3 @xl:order-none @xl:border-r">
+        <div className="order-1 space-y-2 border-sky-500/20 px-4 py-3 @xl:order-none @xl:border-r">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold tracking-tight">
+            <h3 className="font-display text-sm font-semibold tracking-tight text-sky-800 dark:text-sky-300">
               {t('basicInfo.customer')}
             </h3>
             {customer && (
               <Link
                 href={`/customers/${customer.id}`}
-                className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="text-xs font-medium text-sky-600 transition-colors hover:text-sky-700 hover:underline dark:text-sky-400 dark:hover:text-sky-300"
               >
                 {t('modern.openCustomer')}
               </Link>
@@ -239,7 +239,7 @@ export function JobFactsCard({
           {customer ? (
             <>
               <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-xs font-semibold text-sky-700 ring-1 ring-sky-500/30 dark:text-sky-300">
                   {initials(customer.name)}
                 </div>
                 <div className="min-w-0">
@@ -295,16 +295,16 @@ export function JobFactsCard({
         {/* A vehicle job keeps the picker. A part dropped off has nothing to
             pick, so the whole block is hidden instead. */}
         {!partMode && (
-        <div className="order-3 space-y-2 border-t border-card-edge px-4 py-3 @xl:order-none @xl:border-t-0">
+        <div className="order-3 space-y-2 border-t border-sky-500/20 px-4 py-3 @xl:order-none @xl:border-t-0">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold tracking-tight">
+            <h3 className="font-display text-sm font-semibold tracking-tight text-sky-800 dark:text-sky-300">
               {t('basicInfo.vehicle')}
             </h3>
             <div className="flex items-center gap-3">
               {selectedVehicleId && !washMode && (
                 <Link
                   href={`/vehicles/${selectedVehicleId}`}
-                  className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  className="text-xs font-medium text-sky-600 transition-colors hover:text-sky-700 hover:underline dark:text-sky-400 dark:hover:text-sky-300"
                 >
                   {t('modern.serviceHistory')}
                 </Link>
@@ -314,7 +314,7 @@ export function JobFactsCard({
                   type="button"
                   disabled={locked}
                   onClick={() => setChangingVehicle(true)}
-                  className="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                  className="cursor-pointer text-xs font-medium text-sky-600 transition-colors hover:text-sky-700 hover:underline disabled:cursor-default disabled:opacity-50 dark:text-sky-400 dark:hover:text-sky-300"
                 >
                   {t('modern.changeVehicle')}
                 </button>
@@ -394,11 +394,11 @@ export function JobFactsCard({
 
         {infoOpen && (
           <>
-            <div className="order-2 border-t border-card-edge px-4 py-3 @xl:order-none @xl:border-r">
+            <div className="order-2 border-t border-sky-500/20 px-4 py-3 @xl:order-none @xl:border-r">
               {customer && <CustomerDetails customer={customer} formatDate={formatDate} />}
             </div>
             {!partMode && (
-            <div className="order-4 border-t border-card-edge px-4 py-3 @xl:order-none">
+            <div className="order-4 border-t border-sky-500/20 px-4 py-3 @xl:order-none">
               {vehicle && (
                 <VehicleDetails
                   vehicle={vehicle}
@@ -424,7 +424,7 @@ export function JobFactsCard({
           onClick={toggleInfo}
           aria-expanded={infoOpen}
           aria-controls="customer-details vehicle-details"
-          className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-card-edge py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+          className="flex w-full cursor-pointer items-center justify-center gap-1 border-t border-sky-500/20 bg-sky-500/[0.06] py-1.5 text-xs font-medium text-sky-700 transition-colors hover:bg-sky-500/10 hover:text-sky-800 dark:text-sky-300 dark:hover:text-sky-200"
         >
           {infoOpen ? tInfo('less') : tInfo('more')}
           <ChevronDown

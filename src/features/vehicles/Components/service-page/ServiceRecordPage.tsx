@@ -262,6 +262,7 @@ export async function ServiceRecordPage({
     diagnosticNotes: record.diagnosticNotes || '',
     invoiceNotes: record.invoiceNotes || '',
     invoiceNumber: record.invoiceNumber || '',
+    otNumber: record.otNumber || '',
     invoiceDate: zonedDayKey(effectiveInvoiceDate, timeZone),
     invoiceDueDate: isRenderable(record.invoiceDueDate)
       ? zonedDayKey(record.invoiceDueDate, timeZone)

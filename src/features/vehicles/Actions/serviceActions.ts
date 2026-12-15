@@ -480,6 +480,7 @@ export async function createServiceRecord(input: unknown) {
         serviceDate,
         invoiceDate,
         invoiceDueDate,
+        otNumber: otNumberInput,
         warrantyStatus,
         warrantyMonths,
         warrantyMileage,
@@ -522,6 +523,7 @@ export async function createServiceRecord(input: unknown) {
               : {}),
             shopName,
             invoiceNumber,
+            otNumber: otNumberInput || null,
             serviceDate: startsAt,
             // Reports and the calendar find a job by when it started; a job
             // without a start is in none of them.
@@ -807,6 +809,7 @@ export async function updateServiceRecord(input: unknown) {
               recordData.invoiceNotes !== undefined ? recordData.invoiceNotes || null : undefined,
             invoiceNumber:
               recordData.invoiceNumber !== undefined ? recordData.invoiceNumber || null : undefined,
+            otNumber: recordData.otNumber !== undefined ? recordData.otNumber || null : undefined,
             mileage: recordData.mileage !== undefined ? (recordData.mileage ?? null) : undefined,
             serviceDate: toSafeWorkshopDate(data.serviceDate, timeZone),
             // An emptied date clears it; the invoice then falls back to the

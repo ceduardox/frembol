@@ -117,6 +117,7 @@ export interface ServiceDetail {
   taxAmount: number
   totalAmount: number
   invoiceNumber: string | null
+  otNumber: string | null
   discountType: string | null
   discountValue: number
   discountAmount: number

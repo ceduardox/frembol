@@ -308,17 +308,17 @@ export function MediaGrid({
   }
 
   const tileAction =
-    'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md bg-background/90 text-foreground shadow-sm transition-colors hover:bg-background disabled:cursor-default'
+    'flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background disabled:cursor-default'
 
   return (
-    <div className="grid grid-cols-2 gap-3 p-5 pt-4 @xl:grid-cols-3 @3xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 p-3 sm:p-5 @xl:grid-cols-3 @3xl:grid-cols-4">
       {mobileCapture && (kind === 'all' || kind === 'image') && (
         <div className="col-span-full grid grid-cols-2 gap-2 md:hidden">
           <button
             type="button"
             data-testid="mobile-add-photo"
             disabled={uploading}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary p-3 text-base font-semibold text-primary-foreground"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-sky-600 p-3 text-sm font-semibold text-white shadow-sm transition-all hover:bg-sky-700 active:scale-[0.98] dark:bg-sky-500 dark:hover:bg-sky-600"
             onClick={() => photoInputRef.current?.click()}
           >
             <Camera className="size-5" />
@@ -327,7 +327,7 @@ export function MediaGrid({
           <button
             type="button"
             disabled={uploading}
-            className="min-h-12 rounded-md border p-3 text-base font-medium"
+            className="min-h-12 rounded-xl border border-sky-500/35 bg-sky-500/5 p-3 text-sm font-semibold text-sky-700 shadow-xs transition-colors hover:bg-sky-500/10 active:scale-[0.98] dark:text-sky-300"
             onClick={() => inputRef.current?.click()}
           >
             {t('mobileWork.gallery')}
@@ -343,9 +343,9 @@ export function MediaGrid({
           <div
             key={file.id}
             data-testid="media-tile"
-            className="group/tile flex min-w-0 flex-col overflow-hidden rounded-lg border border-card-edge bg-card"
+            className="group/tile flex min-w-0 flex-col overflow-hidden rounded-xl border border-card-edge bg-card shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-all hover:border-primary/35 hover:shadow-md"
           >
-            <div className={cn('relative flex h-28 items-center justify-center', config.tint)}>
+            <div className={cn('relative flex h-32 items-center justify-center sm:h-36', config.tint)}>
               {isImage ? (
                 <button
                   type="button"
@@ -394,7 +394,7 @@ export function MediaGrid({
               )}
 
               {file.includeInInvoice && (
-                <span className="pointer-events-none absolute left-2 top-2 rounded bg-foreground px-1.5 py-0.5 text-[11px] font-semibold text-background">
+                <span className="pointer-events-none absolute left-2 top-2 rounded-md bg-foreground/90 px-1.5 py-0.5 text-[10px] font-semibold text-background backdrop-blur-sm">
                   {t('modern.media.customerCanSee')}
                 </span>
               )}
@@ -443,7 +443,7 @@ export function MediaGrid({
               </div>
             </div>
 
-            <div className="min-w-0 px-3 py-2">
+            <div className="min-w-0 px-3 py-2.5">
               {/* The caption is the file's name until somebody gives it a
                   better one; it reads as text and is a field when clicked. */}
               <input
@@ -477,7 +477,7 @@ export function MediaGrid({
       })}
 
       {atLimit ? (
-        <div className="flex min-h-40 flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-muted-foreground/25 p-3 text-center text-xs text-muted-foreground">
+        <div className="flex min-h-32 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-muted-foreground/25 bg-muted/20 p-3 text-center text-xs text-muted-foreground sm:min-h-40">
           <span className="font-semibold text-foreground">
             {t('modern.media.limit', { count: items.length, max: max ?? 0 })}
           </span>
@@ -500,16 +500,18 @@ export function MediaGrid({
             if (e.dataTransfer.files.length > 0) void upload(e.dataTransfer.files)
           }}
           className={cn(
-            'flex min-h-40 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed p-3 text-center text-[13px] text-muted-foreground transition-colors disabled:cursor-default',
+            'flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed p-4 text-center text-[13px] text-muted-foreground transition-colors disabled:cursor-default sm:min-h-40',
             dragging
-              ? 'border-primary bg-primary/10'
-              : 'border-muted-foreground/25 bg-muted/30 hover:border-muted-foreground/50'
+              ? 'border-primary bg-primary/10 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--primary)_35%,transparent)]'
+              : 'border-muted-foreground/25 bg-muted/20 hover:border-primary/40 hover:bg-primary/[0.04]'
           )}
         >
           {uploading ? (
             <Loader2 className="h-6 w-6 animate-spin" />
           ) : (
-            <Upload className="h-6 w-6" aria-hidden="true" />
+            <span className="mb-0.5 flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Upload className="h-5 w-5" aria-hidden="true" />
+            </span>
           )}
           <span className="font-semibold text-foreground">
             {uploading ? t('images.uploading') : t(`modern.media.add.${kind}`)}

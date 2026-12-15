@@ -231,6 +231,7 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
         })} ${unit}`
       : '',
     service_title: data.title || '',
+    ot_number: data.otNumber || '',
     service_type: data.vehicle ? fillTemplate(L('type', 'Type: {type}'), { type: data.type }) : '',
     tech_name: '',
     // The facts of the job, each already worded as its own line.

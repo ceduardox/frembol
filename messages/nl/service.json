@@ -107,6 +107,7 @@
     "status": "Status",
     "technician": "Technicus",
     "invoiceNumber": "Factuurnummer",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Factuurdatum",
     "invoiceDueDate": "Vervaldatum",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Niet ingevuld",
     "noCustomer": "Geen klant op deze werkorder.",
     "invoiceTitle": "Factuur en betaling",
-    "filesTitle": "Bestanden en media",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Activiteit",
       "messageSent": "Bericht naar de klant gestuurd",

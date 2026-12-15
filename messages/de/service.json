@@ -107,6 +107,7 @@
     "status": "Status",
     "technician": "Techniker",
     "invoiceNumber": "Rechnungsnummer",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Rechnungsdatum",
     "invoiceDueDate": "Fälligkeitsdatum",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Nicht angegeben",
     "noCustomer": "Kein Kunde auf diesem Arbeitsauftrag.",
     "invoiceTitle": "Rechnung & Zahlung",
-    "filesTitle": "Dateien & Medien",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Aktivität",
       "messageSent": "Nachricht an den Kunden gesendet",

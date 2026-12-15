@@ -107,6 +107,7 @@
     "status": "Estado",
     "technician": "Técnico",
     "invoiceNumber": "Número da fatura",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Data da fatura",
     "invoiceDueDate": "Data de vencimento",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Não definido",
     "noCustomer": "Nenhum cliente nesta ordem de serviço.",
     "invoiceTitle": "Fatura e pagamento",
-    "filesTitle": "Ficheiros e multimédia",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Atividade",
       "messageSent": "Mensagem enviada ao cliente",

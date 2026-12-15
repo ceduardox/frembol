@@ -181,9 +181,6 @@ const styles = StyleSheet.create({
   logo: {
     width: 48,
     height: 48,
-    borderWidth: 1.5,
-    borderColor: '#111827',
-    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -193,8 +190,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   logoImage: {
-    width: 42,
-    height: 42,
+    width: 48,
+    height: 48,
     objectFit: 'contain',
   },
   titleBlock: {

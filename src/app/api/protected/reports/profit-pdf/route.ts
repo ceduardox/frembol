@@ -1,5 +1,4 @@
 import React from 'react'
-import { readFile } from 'fs/promises'
 import { NextResponse } from 'next/server'
 import { renderToBuffer } from '@react-pdf/renderer'
 import { getTranslations } from 'next-intl/server'
@@ -7,7 +6,6 @@ import { db } from '@/lib/db'
 import { getAuthContext } from '@/lib/get-auth-context'
 import { resolveWorkshopLocale } from '@/i18n/locale-from-request'
 import { formatCurrency, formatDateForPdf } from '@/lib/format'
-import { resolveUploadPath } from '@/lib/resolve-upload-path'
 import { resolveCurrencyCode, resolveCurrencyFormat } from '@/lib/currencies'
 import { getJobProfitReport } from '@/features/salaries/Actions/profitActions'
 import { getExpenses } from '@/features/expenses/Actions/expenseActions'
@@ -16,27 +14,7 @@ import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/sa
 import { buildPlanillaModel } from '@/features/salaries/Lib/planilla'
 import { ProfitPlanillaPdf } from '@/features/salaries/Pdf/ProfitPlanillaPdf'
 import { getCachedPdf, pdfCacheKey, setCachedPdf } from '@/lib/pdf-cache'
-
-
-async function loadLogo(path: string | undefined) {
-  if (!path) return undefined
-  try {
-    const buffer = await readFile(resolveUploadPath(path))
-    const extension = path.split('.').pop()?.toLowerCase()
-    const mime =
-      extension === 'png'
-        ? 'image/png'
-        : extension === 'webp'
-          ? 'image/webp'
-          : extension === 'svg'
-            ? 'image/svg+xml'
-            : 'image/jpeg'
-    return `data:${mime};base64,${buffer.toString('base64')}`
-
-  } catch {
-    return undefined
-  }
-}
+import { loadPrintLogo, resolvePrintLogoPath } from '@/features/reports/Lib/printLogo'
 
 export async function GET(request: Request) {
   const ctx = await getAuthContext()
@@ -66,6 +44,9 @@ export async function GET(request: Request) {
           in: [
             'workshop.name',
             'workshop.logo',
+            'work_order.activeDesign',
+            'work_order.logo',
+            'work_order.headerStyle',
             'workshop.address',
             'workshop.phone',
             'workshop.currencyCode',
@@ -92,12 +73,19 @@ export async function GET(request: Request) {
   }
 
   const settingsMap = Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))
+  const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
+  const logoFile = await loadPrintLogo(logoPath)
   const cacheKey = pdfCacheKey({
+    renderer: 'planilla-v2',
     organizationId: ctx.organizationId,
     from,
     to,
     locale,
     settingsMap,
+    logoPath,
+    logo: logoFile
+      ? `${logoFile.buffer.length}:${logoFile.buffer.subarray(0, 32).toString('hex')}`
+      : '',
     recipients: recipientsSetting,
     rows: jobsResult.data.rows,
     expenses:
@@ -116,7 +104,7 @@ export async function GET(request: Request) {
       },
     })
   }
-  const logoDataUri = await loadLogo(settingsMap['workshop.logo'])
+  const logoDataUri = logoFile?.dataUri
 
   const currencyCode = resolveCurrencyCode(settingsMap['workshop.currencyCode'])
   const currencyFormat = resolveCurrencyFormat(settingsMap['workshop.currencyFormat'])

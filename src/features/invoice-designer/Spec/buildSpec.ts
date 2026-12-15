@@ -868,6 +868,7 @@ function frembolCustomerVehicleBlock(
   const serviceTitle =
     data.fields['service_title'] || data.fields['service_type'] || data.fields['job_type'] || ''
   const vehicleMca =
+    data.fields['ot_number'] ||
     data.meta?.number ||
     data.fields['invoice_number'] ||
     data.fields['vehicle_name'] ||
@@ -3251,7 +3252,7 @@ export function buildDocumentSpec(
   const data = titleText ? { ...input, meta: { ...input.meta, title: titleText } } : input
   const anchors = layout.anchors ?? {}
   const contentWidth =
-    595 - (framed ? FRAMED.padLeft + FRAMED.railWidth + theme.margin : theme.margin * 2)
+    612 - (framed ? FRAMED.padLeft + FRAMED.railWidth + theme.margin : theme.margin * 2)
 
   const blocks: Block[] = []
   const ordered = [...layout.sections].sort((a, b) => a.order - b.order)
@@ -3347,8 +3348,8 @@ export function buildDocumentSpec(
 
   return {
     page: {
-      width: 595,
-      height: 842,
+      width: 612,
+      height: 792,
       margin: framed
         ? {
             top: framedTop,

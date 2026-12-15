@@ -60,6 +60,7 @@ export interface InvoiceData {
   totalAmount: number
   cost: number
   invoiceNumber: string | null
+  otNumber?: string | null
   discountType?: string | null
   discountValue?: number
   discountAmount?: number

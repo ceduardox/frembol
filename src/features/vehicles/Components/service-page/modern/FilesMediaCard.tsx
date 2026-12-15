@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl'
 import { Paperclip } from 'lucide-react'
 import { AppCard } from '@/components/app-card'
 import { SentCopyConfirm, SentCopyNote } from '@/components/sent-copy-note'
-import { cn } from '@/lib/utils'
 import { MediaGrid } from './MediaGrid'
 import { PhotoHandoffButton } from '../PhotoHandoffButton'
 import type { ServicePageClientProps } from '../service-page-types'
@@ -13,6 +12,13 @@ import { ConditionMapCard } from '@/features/condition-map/Components/ConditionM
 import { type MarkScope, splitMarks } from '@/features/condition-map/Lib/marks'
 import { setConditionMapOnInvoice } from '@/features/condition-map/Actions/conditionMarkActions'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { toast } from 'sonner'
 import { useServiceType } from '@/components/service-type-context'
 
@@ -212,29 +218,31 @@ export function FilesMediaCard({
         <div
           role="tablist"
           aria-label={t('modern.filesTitle')}
-          className="flex gap-1 overflow-x-auto border-b border-card-edge px-5 scrollbar-none"
+          className="border-b border-sky-500/20 bg-sky-500/[0.06] px-3 py-2 sm:px-5"
         >
-          {tabs.map((item) => (
-            <button
-              key={item.value}
-              data-media-tab={item.value}
-              type="button"
-              role="tab"
-              aria-selected={tab === item.value}
-              onClick={() => setTab(item.value)}
-              className={cn(
-                '-mb-px flex h-10 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-3 text-sm transition-colors',
-                tab === item.value
-                  ? 'border-primary font-semibold text-foreground'
-                  : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
-              )}
+          <Select value={tab} onValueChange={(value) => setTab(value as FileTab)}>
+            <SelectTrigger
+              data-testid="media-tab-select"
+              className="h-10 w-full border-sky-500/40 bg-sky-500/10 font-semibold text-sky-700 shadow-xs transition-colors hover:bg-sky-500/15 focus-visible:border-sky-500 focus-visible:ring-sky-500/25 [&_svg:not([class*='text-'])]:text-sky-600 sm:w-72 dark:text-sky-300 dark:[&_svg:not([class*='text-'])]:text-sky-300"
             >
-              {item.label}
-              <span className="rounded bg-muted px-1.5 text-[11px] tabular-nums text-foreground">
-                {item.max !== undefined ? `${item.count} / ${item.max}` : item.count}
-              </span>
-            </button>
-          ))}
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="border-sky-500/30 bg-popover">
+              {tabs.map((item) => (
+                <SelectItem
+                  key={item.value}
+                  value={item.value}
+                  data-media-tab={item.value}
+                  className="cursor-pointer focus:bg-sky-500/10 focus:text-sky-700 dark:focus:text-sky-300"
+                >
+                  <span>{item.label}</span>
+                  <span className="ml-2 inline-flex rounded-md bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-sky-700 dark:text-sky-300">
+                    {item.max !== undefined ? `${item.count} / ${item.max}` : item.count}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         {/* Each grid is keyed by its tab, so switching tabs starts it from the

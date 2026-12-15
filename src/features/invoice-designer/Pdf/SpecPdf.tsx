@@ -330,7 +330,7 @@ export function SpecPdfPage({
   })
 
   return (
-    <Page size="A4" style={pageStyle} wrap>
+    <Page size="LETTER" style={pageStyle} wrap>
       {frame && (
         <View
           fixed

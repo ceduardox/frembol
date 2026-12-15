@@ -107,6 +107,7 @@
     "status": "Status",
     "technician": "Tekniker",
     "invoiceNumber": "Fakturanummer",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Fakturadato",
     "invoiceDueDate": "Forfallsdato",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Ikke satt",
     "noCustomer": "Ingen kunde på denne arbeidsordren.",
     "invoiceTitle": "Faktura og betaling",
-    "filesTitle": "Filer og media",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Aktivitet",
       "messageSent": "Melding sendt til kunden",

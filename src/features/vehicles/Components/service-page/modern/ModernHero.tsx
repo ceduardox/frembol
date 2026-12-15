@@ -428,39 +428,62 @@ export function ModernHero({
           </div>
 
           <div className="w-full md:hidden">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
               <Link
                 href={vehicle ? '/vehicles/' + vehicle.id : '/work-orders'}
-                className="flex min-h-11 min-w-11 items-center justify-center rounded-md border"
+                className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/5 text-sky-700 dark:text-sky-300"
                 aria-label={t('modern.back')}
               >
                 <ArrowLeft className="size-5" />
               </Link>
               <div className="min-w-0 flex-1">
-                <p className="break-words font-mono text-2xl font-bold">
-                  {vehicle?.licensePlate || number || title}
-                </p>
-                <p className="text-base">
-                  {vehicle ? [vehicle.make, vehicle.model, vehicle.year].join(' ') : title}
-                </p>
-                <div className="mt-1 text-sm">
-                  {number && <span className="font-semibold">{number} · </span>}
-                  {titleEditor}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={cn(pill, 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300')}
+                  >
+                    {status === record.status && record.customStatus
+                      ? record.customStatus.name
+                      : statusMessageKeys[status]
+                        ? t('basicInfo.statusOptions.' + statusMessageKeys[status])
+                        : status}
+                  </span>
+                  {(record.otNumber?.trim() || number) && (
+                    <span className="rounded-md border border-sky-500/25 bg-sky-500/5 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                      {record.otNumber?.trim() ? `O.T. ${record.otNumber.trim()}` : number}
+                    </span>
+                  )}
                 </div>
-                <p className="mt-1 text-sm font-semibold text-primary">
-                  {status === record.status && record.customStatus
-                    ? record.customStatus.name
-                    : statusMessageKeys[status]
-                      ? t('basicInfo.statusOptions.' + statusMessageKeys[status])
-                      : status}
-                </p>
+                <div
+                  className={cn(
+                    'mt-1.5 min-w-0 break-words text-lg leading-tight',
+                    number ? 'order-number font-bold' : 'font-display font-semibold'
+                  )}
+                  data-testid="service-number-mobile"
+                >
+                  {number && !vehicle ? number : titleEditor}
+                </div>
+                {vehicle && (
+                  <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    {vehicle.licensePlate && (
+                      <span className="rounded-md border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-sky-700 dark:text-sky-300">
+                        {vehicle.licensePlate}
+                      </span>
+                    )}
+                    <span className="min-w-0 truncate">
+                      {[vehicle.make, vehicle.model, vehicle.year].join(' ')}
+                    </span>
+                  </div>
+                )}
                 {promisedAt && (
                   <p
                     className={cn(
-                      'mt-1 text-sm',
-                      promiseOverdue && 'font-semibold text-amber-700 dark:text-amber-300'
+                      'mt-1 flex items-center gap-1 text-xs',
+                      promiseOverdue
+                        ? 'font-semibold text-amber-700 dark:text-amber-300'
+                        : 'text-muted-foreground'
                     )}
                   >
+                    <CalendarClock className="h-3 w-3 shrink-0" aria-hidden="true" />
                     {t(promiseOverdue ? 'modern.promisedOverdue' : 'modern.promised', {
                       date: formatDateTime(promisedAt),
                     })}

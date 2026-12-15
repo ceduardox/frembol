@@ -107,6 +107,7 @@
     "status": "Статус",
     "technician": "Механик",
     "invoiceNumber": "Номер счёта",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Дата счёта",
     "invoiceDueDate": "Срок оплаты",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Не указано",
     "noCustomer": "В этом заказ-наряде нет клиента.",
     "invoiceTitle": "Счёт и оплата",
-    "filesTitle": "Файлы и медиа",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Активность",
       "messageSent": "Клиенту отправлено сообщение",

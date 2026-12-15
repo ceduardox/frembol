@@ -163,6 +163,7 @@ export function useServiceActions({
       diagnosticNotes: richText(notesRef.current.diagnosticNotes),
       invoiceNotes: richText(notesRef.current.invoiceNotes),
       invoiceNumber: optionalText('invoiceNumber'),
+      otNumber: optionalText('otNumber'),
       invoiceDate: optionalText('invoiceDate'),
       invoiceDueDate: optionalText('invoiceDueDate'),
       // Blank rows are somebody halfway through typing, not a concern.

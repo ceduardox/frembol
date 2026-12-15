@@ -107,6 +107,7 @@
     "status": "Būsena",
     "technician": "Technikas",
     "invoiceNumber": "Sąskaitos numeris",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Sąskaitos data",
     "invoiceDueDate": "Mokėjimo terminas",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Nenustatyta",
     "noCustomer": "Šiame darbo užsakyme nėra kliento.",
     "invoiceTitle": "Sąskaita ir mokėjimas",
-    "filesTitle": "Failai ir nuotraukos",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Veikla",
       "messageSent": "Žinutė išsiųsta klientui",

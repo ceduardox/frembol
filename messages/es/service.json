@@ -106,7 +106,8 @@
     "mileageMarine": "Horas de Motor",
     "status": "Estado",
     "technician": "Técnico",
-    "invoiceNumber": "O.T. (Orden de Trabajo)",
+    "invoiceNumber": "Número de Factura",
+    "otNumber": "O.T. (Orden de Trabajo)",
     "invoiceDate": "Fecha de factura",
     "invoiceDueDate": "Fecha de vencimiento",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Sin definir",
     "noCustomer": "No hay cliente en esta orden de trabajo.",
     "invoiceTitle": "Factura y pago",
-    "filesTitle": "Archivos y multimedia",
+    "filesTitle": "Adjuntos",
     "activity": {
       "title": "Actividad",
       "messageSent": "Mensaje enviado al cliente",

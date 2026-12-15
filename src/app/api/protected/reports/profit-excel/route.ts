@@ -1,10 +1,17 @@
 import ExcelJS from 'exceljs'
+import sharp from 'sharp'
 import { NextResponse } from 'next/server'
 import { getTranslations } from 'next-intl/server'
+import { db } from '@/lib/db'
 import { getAuthContext } from '@/lib/get-auth-context'
 import { resolveWorkshopLocale } from '@/i18n/locale-from-request'
 import { getDailyProfitReport, getJobProfitReport } from '@/features/salaries/Actions/profitActions'
 import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
+import {
+  loadPrintLogo,
+  PRINT_LOGO_SETTING_KEYS,
+  resolvePrintLogoPath,
+} from '@/features/reports/Lib/printLogo'
 
 export async function GET(request: Request) {
   const ctx = await getAuthContext()
@@ -26,7 +33,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: result.error || 'Report unavailable' }, { status: 400 })
   }
 
-  const locale = await resolveWorkshopLocale()
+  const [locale, logoSettingRows] = await Promise.all([
+    resolveWorkshopLocale(),
+    db.appSetting.findMany({
+      where: {
+        organizationId: ctx.organizationId,
+        key: { in: [...PRINT_LOGO_SETTING_KEYS] },
+      },
+      select: { key: true, value: true },
+    }),
+  ])
   const t = await getTranslations({ locale, namespace: 'common.salaries' })
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'Frembol'
@@ -181,6 +197,46 @@ export async function GET(request: Request) {
     }
   }
   for (const column of ['F', 'G']) materials.getColumn(column).numFmt = '#,##0.00'
+
+  // Same logo the work order sheet prints, on every sheet of the workbook.
+  try {
+    const settingsMap = Object.fromEntries(
+      logoSettingRows.map((setting) => [setting.key, setting.value])
+    )
+    const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
+    const logoFile = await loadPrintLogo(logoPath)
+    if (logoFile) {
+      let logoBuffer = logoFile.buffer
+      let extension = logoFile.extension
+      if (!['png', 'jpeg', 'gif'].includes(extension)) {
+        logoBuffer = await sharp(logoBuffer).png().toBuffer()
+        extension = 'png'
+      }
+      const meta = await sharp(logoBuffer).metadata()
+      const ratio = meta.width && meta.height ? meta.width / meta.height : 1
+      let width = 96
+      let height = width / ratio
+      if (height > 56) {
+        height = 56
+        width = height * ratio
+      }
+      const imageId = workbook.addImage({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        buffer: logoBuffer as any,
+        extension: extension as 'png' | 'jpeg' | 'gif',
+      })
+      workbook.eachSheet((sheet) => {
+        sheet.spliceRows(1, 0, [], [], [], [])
+        sheet.addImage(imageId, {
+          tl: { col: 0.15, row: 0.1 },
+          ext: { width, height },
+          editAs: 'oneCell',
+        })
+      })
+    }
+  } catch {
+    // A logo that cannot be read must not stop the workbook from downloading.
+  }
 
   const buffer = await workbook.xlsx.writeBuffer()
   return new NextResponse(buffer, {

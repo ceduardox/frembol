@@ -34,6 +34,7 @@ export interface InitialData {
   diagnosticNotes: string
   invoiceNotes: string
   invoiceNumber?: string
+  otNumber?: string
   invoiceDate: string
   invoiceDueDate: string
   concerns: ConcernRow[]

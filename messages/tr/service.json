@@ -107,6 +107,7 @@
     "status": "Durum",
     "technician": "Teknisyen",
     "invoiceNumber": "Fatura Numarası",
+    "otNumber": "Work order (O.T.)",
     "invoiceDate": "Fatura tarihi",
     "invoiceDueDate": "Vade tarihi",
     "typeOptions": {
@@ -669,7 +670,7 @@
     "notSet": "Belirtilmedi",
     "noCustomer": "Bu iş emrinde müşteri yok.",
     "invoiceTitle": "Fatura ve ödeme",
-    "filesTitle": "Dosyalar ve medya",
+    "filesTitle": "Attachments",
     "activity": {
       "title": "Etkinlik",
       "messageSent": "Müşteriye mesaj gönderildi",

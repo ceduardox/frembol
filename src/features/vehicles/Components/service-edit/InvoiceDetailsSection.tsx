@@ -198,15 +198,29 @@ export function InvoiceDetailsSection({
       </div>
 
       <div className="space-y-1">
+        <Label htmlFor="otNumber" className="text-xs">
+          {t('otNumber')}
+        </Label>
+        <Input
+          id="otNumber"
+          name="otNumber"
+          placeholder="Ej. OT-2026-1001"
+          maxLength={60}
+          defaultValue={initialData.otNumber || ''}
+          onChange={() => onDirty?.()}
+        />
+      </div>
+
+      <div className="space-y-1">
         <Label htmlFor="invoiceNumber" className="text-xs">
           {t('invoiceNumber')}
         </Label>
         <Input
           id="invoiceNumber"
           name="invoiceNumber"
-          placeholder="Ej. OT-2026-1001"
-          maxLength={60}
+          placeholder="2026-1001"
           defaultValue={initialData.invoiceNumber || ''}
+          onChange={() => onDirty?.()}
         />
       </div>
 
