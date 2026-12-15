@@ -141,7 +141,8 @@
       "parts_sale": "Продажа только запчастей"
     },
     "designSaveFailed": "Не удалось изменить дизайн счёта",
-    "serviceDate": "Дата прибытия"
+    "serviceDate": "Дата прибытия",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Запчасти",

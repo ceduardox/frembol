@@ -37,6 +37,8 @@ model ServiceRecord {
   /// The workshop's own work-order (O.T.) reference, editable independently of
   /// the generated invoice number. Printed as "O.T." on the work order sheet.
   otNumber        String?
+  /// Whether the work order PDF prints the scheduled start date. Defaults on.
+  showScheduledOnPdf Boolean @default(true)
   invoiceDate     DateTime?
   invoiceDueDate  DateTime?
   discountType    String?

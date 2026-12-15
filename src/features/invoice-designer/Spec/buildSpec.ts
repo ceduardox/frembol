@@ -110,6 +110,10 @@ export interface DocumentData {
   lineGroups?: LineGroup[]
   findings: { severity: string; color: string; description: string; notes: string }[]
   totals: TotalLine[]
+  /** Total already paid, formatted, for layouts with an "A cuenta" box. */
+  paidTotal?: string
+  /** Remaining balance, formatted, for layouts with a "Saldo" box. */
+  balanceDue?: string
   notes: { html?: string }
   /** Names of the files riding along with the document, already worded. */
   attachedDocuments?: string[]
@@ -1081,8 +1085,8 @@ function frembolTotalsBlock(
   const subtotalLine = data.totals.find((t) => t.kind === 'line')
 
   const totalVal = totalLine?.value || ''
-  const paidVal = paidLine?.value || ''
-  const saldoVal = dueLine?.value || (paidLine ? dueLine?.value || '' : '')
+  const paidVal = data.paidTotal ?? (paidLine?.value || '')
+  const saldoVal = data.balanceDue ?? (dueLine?.value || '')
   const importeVal = subtotalLine?.value || totalVal
   const dsctoVal = discountLine?.value || ''
 

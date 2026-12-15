@@ -141,7 +141,8 @@
       "parts_sale": "Parts-Only Sale"
     },
     "designSaveFailed": "Could not change the invoice design",
-    "serviceDate": "Arrival date"
+    "serviceDate": "Arrival date",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Parts",

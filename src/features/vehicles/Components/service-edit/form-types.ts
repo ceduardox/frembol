@@ -35,6 +35,7 @@ export interface InitialData {
   invoiceNotes: string
   invoiceNumber?: string
   otNumber?: string
+  showScheduledOnPdf?: boolean
   invoiceDate: string
   invoiceDueDate: string
   concerns: ConcernRow[]

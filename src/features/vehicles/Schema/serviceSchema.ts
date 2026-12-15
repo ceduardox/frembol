@@ -102,6 +102,7 @@ export const createServiceSchema = z.object({
   discountAmount: z.coerce.number().min(0).default(0),
   invoiceNumber: z.string().optional(),
   otNumber: z.string().max(60).optional(),
+  showScheduledOnPdf: z.boolean().optional(),
   invoiceDate: z.string().optional(),
   invoiceDueDate: z.string().optional(),
   /** 'none' clears the warranty; see normalizeWarranty for how the four combine. */

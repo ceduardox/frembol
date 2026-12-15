@@ -61,6 +61,7 @@ export interface InvoiceData {
   cost: number
   invoiceNumber: string | null
   otNumber?: string | null
+  showScheduledOnPdf?: boolean
   discountType?: string | null
   discountValue?: number
   discountAmount?: number

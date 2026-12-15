@@ -132,6 +132,10 @@ export function useServiceActions({
     // A field the layout does not render at all is left alone; an emptied one
     // is sent so the update action clears it ('' for text, null for mileage).
     const optionalText = (name: string): string | undefined => getVisible(name) ?? undefined
+    const checkboxValue = (name: string): boolean | undefined => {
+      const input = form.querySelector<HTMLInputElement>(`input[name="${name}"]`)
+      return input ? input.checked : undefined
+    }
     const rawMileage = getVisible('mileage') as string | null | undefined
     const mileageNumber = rawMileage == null ? undefined : Number(rawMileage)
     const parsedMileage =
@@ -164,6 +168,7 @@ export function useServiceActions({
       invoiceNotes: richText(notesRef.current.invoiceNotes),
       invoiceNumber: optionalText('invoiceNumber'),
       otNumber: optionalText('otNumber'),
+      showScheduledOnPdf: checkboxValue('showScheduledOnPdf'),
       invoiceDate: optionalText('invoiceDate'),
       invoiceDueDate: optionalText('invoiceDueDate'),
       // Blank rows are somebody halfway through typing, not a concern.

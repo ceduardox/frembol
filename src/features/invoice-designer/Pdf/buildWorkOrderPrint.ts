@@ -23,6 +23,7 @@ import { BASE_FONT_SIZE } from '@/features/vehicles/Components/invoice-pdf/style
 import type {
   InvoiceData,
   InvoiceSettingsProps,
+  PaymentSummary,
   TemplateConfig,
   WorkshopInfo,
 } from '@/features/vehicles/Components/invoice-pdf/types'
@@ -92,6 +93,7 @@ export interface WorkOrderPrintInput {
   job: WorkOrderJob
   workshop?: WorkshopInfo
   invoiceSettings?: InvoiceSettingsProps
+  paymentSummary?: PaymentSummary
   logoDataUri?: string
   /** Who signs for the workshop: whoever opened the job, with their saved signature. */
   signer?: { name: string; dataUri?: string }
@@ -156,7 +158,7 @@ export function workOrderQrWanted(layout: Pick<InvoiceLayoutConfig, 'sections'>)
 }
 
 export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpec {
-  const { workshop, invoiceSettings, template, job } = input
+  const { workshop, invoiceSettings, template, job, paymentSummary } = input
   const data = {
     ...input.data,
     laborItems: documentLaborLines(input.data.laborItems),
@@ -239,9 +241,12 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
       ? fillTemplate(L('status', 'Status: {status}'), { status: job.statusLabel })
       : '',
     technician: '',
-    scheduled: data.startDateTime
-      ? fillTemplate(L('scheduled', 'Scheduled: {date}'), { date: moment(data.startDateTime) })
-      : '',
+    scheduled:
+      data.showScheduledOnPdf !== false && data.startDateTime
+        ? fillTemplate(L('scheduled', 'Scheduled: {date}'), {
+            date: moment(data.startDateTime),
+          })
+        : '',
     promised: job.promisedAt
       ? fillTemplate(L('promised', 'Promised: {date}'), { date: moment(job.promisedAt) })
       : '',
@@ -383,6 +388,22 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
     })
   )
   totals.push({ label: L('total', 'Total'), value: money(displayTotal), kind: 'total' })
+  const balanceDue = paymentSummary ? displayTotal - paymentSummary.totalPaid : displayTotal
+  const isPaidInFull = paymentSummary ? paymentSummary.totalPaid >= displayTotal : false
+  if (paymentSummary && paymentSummary.payments.length > 0) {
+    for (const payment of paymentSummary.payments) {
+      totals.push({
+        label: `${payment.date} (${payment.method})`,
+        value: money(-payment.amount),
+        kind: 'payment',
+      })
+    }
+    totals.push(
+      isPaidInFull
+        ? { label: L('paidInFull', 'PAID IN FULL'), value: '', kind: 'paid' }
+        : { label: L('amountDue', 'Amount Due'), value: money(balanceDue), kind: 'due' }
+    )
+  }
 
   // The car's condition as this visit recorded it: the job's drop-off and
   // the inspection linked to it. Marks from earlier visits ride along in grey
@@ -428,6 +449,8 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
     labor,
     findings,
     totals,
+    paidTotal: paymentSummary ? money(paymentSummary.totalPaid) : undefined,
+    balanceDue: paymentSummary ? money(Math.max(0, balanceDue)) : undefined,
     notes: { html: data.invoiceNotes ?? undefined },
     warranty: warrantyForPrint(data, {
       labels,

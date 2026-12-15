@@ -141,7 +141,8 @@
       "parts_sale": "Vente de pièces seule"
     },
     "designSaveFailed": "Impossible de changer le design de la facture",
-    "serviceDate": "Date d'arrivée"
+    "serviceDate": "Date d'arrivée",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Pièces",

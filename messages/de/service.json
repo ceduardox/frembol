@@ -141,7 +141,8 @@
       "parts_sale": "Reiner Teileverkauf"
     },
     "designSaveFailed": "Rechnungsdesign konnte nicht geändert werden",
-    "serviceDate": "Ankunftsdatum"
+    "serviceDate": "Ankunftsdatum",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Teile",

@@ -141,7 +141,8 @@
       "parts_sale": "Vendita solo ricambi"
     },
     "designSaveFailed": "Impossibile cambiare il design della fattura",
-    "serviceDate": "Data di arrivo"
+    "serviceDate": "Data di arrivo",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Pezzi",

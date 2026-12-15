@@ -480,6 +480,8 @@ export function buildInvoicePrintSpec(input: InvoicePrintInput): DocumentSpec {
     lineGroups,
     findings,
     totals,
+    paidTotal: paymentSummary ? money(paymentSummary.totalPaid) : undefined,
+    balanceDue: paymentSummary ? money(Math.max(0, balanceDue)) : undefined,
     notes: { html: data.invoiceNotes ?? undefined },
     attachedDocuments: attachedDocuments.length ? attachedDocuments : undefined,
     warranty: warrantyForPrint(data, {

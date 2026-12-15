@@ -141,7 +141,8 @@
       "parts_sale": "Kun delesalg"
     },
     "designSaveFailed": "Kunne ikke endre fakturadesignet",
-    "serviceDate": "Ankomstdato"
+    "serviceDate": "Ankomstdato",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Deler",

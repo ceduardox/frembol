@@ -49,6 +49,7 @@ export async function buildWorkOrderPdfBuffer(
     job: { ...job, statusLabel, conditionMapLabels },
     workshop: assembly.workshop,
     invoiceSettings: assembly.invoiceSettings,
+    paymentSummary: assembly.paymentSummary,
     logoDataUri: assembly.logoDataUri,
     signer: assembly.signer,
     template: assembly.template,

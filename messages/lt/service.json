@@ -141,7 +141,8 @@
       "parts_sale": "Tik dalių pardavimas"
     },
     "designSaveFailed": "Nepavyko pakeisti sąskaitos dizaino",
-    "serviceDate": "Atvykimo data"
+    "serviceDate": "Atvykimo data",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Dalys",

@@ -141,7 +141,8 @@
       "parts_sale": "Yalnızca parça satışı"
     },
     "designSaveFailed": "Fatura tasarımı değiştirilemedi",
-    "serviceDate": "Geliş tarihi"
+    "serviceDate": "Geliş tarihi",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Parçalar",

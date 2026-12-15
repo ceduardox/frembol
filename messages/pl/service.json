@@ -141,7 +141,8 @@
       "parts_sale": "Sprzedaż samych części"
     },
     "designSaveFailed": "Nie udało się zmienić projektu faktury",
-    "serviceDate": "Data przyjazdu"
+    "serviceDate": "Data przyjazdu",
+    "showScheduledOnPdf": "Show scheduled date on PDF"
   },
   "parts": {
     "title": "Części",
