@@ -637,7 +637,6 @@ export function ServicePageClient({
       <div
         className={cn(
           'flex min-h-0 flex-1 flex-col overflow-hidden pb-16 lg:pb-0',
-          modern && 'pb-0 md:pb-16 lg:pb-0',
           modern && mobileStyles.page
         )}
       >

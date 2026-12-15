@@ -20,6 +20,8 @@ export interface ProfitPlanillaRow {
   expenses: string
   expenseItems?: { label: string; amount: string }[]
   expenseAmount: string
+  /** Marks the day subtotal row listing that day's business expenses. */
+  isDayExpenses?: boolean
   /** One value per recipient, in the same order as `recipients`. */
   payments: string[]
 }
@@ -266,6 +268,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     borderBottomWidth: 0.5,
     borderBottomColor: '#cbd5e1',
+  },
+  dayExpensesRow: {
+    backgroundColor: '#eef6fc',
   },
   cell: {
     paddingVertical: 3,
@@ -589,7 +594,11 @@ export function ProfitPlanillaPdf({
                   </Text>
                 </View>
                 {day.rows.map((row, index) => (
-                  <View key={`${row.orderNumber}-${index}`} style={styles.row} wrap={false}>
+                  <View
+                    key={`${row.orderNumber}-${index}`}
+                    style={[styles.row, row.isDayExpenses ? styles.dayExpensesRow : {}]}
+                    wrap={false}
+                  >
                     {columns.map((column, columnIndex) => (
                       <Cell
                         key={column.key}

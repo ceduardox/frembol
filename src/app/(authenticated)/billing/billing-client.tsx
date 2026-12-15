@@ -60,10 +60,12 @@ interface BillingRecord {
   totalAmount: number
   totalPaid: number
   status: string
+  workStatus: string
   /** When the invoice first reached the customer, by mail or by link. */
   sentAt: string | Date | null
   viewCount: number
   lastViewedAt: string | Date | null
+  recipientPayments: Record<string, number>
   vehicle: {
     id: string
     make: string
@@ -79,6 +81,7 @@ interface BillingRecord {
 
 interface PaginatedBillingData {
   records: BillingRecord[]
+  recipients?: string[]
   total: number
   page: number
   pageSize: number
@@ -136,6 +139,7 @@ export default function BillingClient({
   const router = useRouter()
   const t = useTranslations('billing')
   const tWorkOrders = useTranslations('workOrders.list')
+  const tStatus = useTranslations('service.basicInfo.statusOptions')
   const { formatDate } = useFormatDate()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -237,6 +241,19 @@ export default function BillingClient({
   }
 
   const fmt = (amount: number) => formatCurrency(amount, currencyCode)
+  const workStatusLabel = (value: string) => {
+    const key = { pending: 'pending', 'in-progress': 'in_progress', 'waiting-parts': 'waiting_parts', completed: 'completed' }[value]
+    return key ? tStatus(key) : value
+  }
+  const workStatusClass = (value: string) =>
+    ({
+      pending: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-700 dark:text-yellow-300',
+      'in-progress': 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+      'waiting-parts': 'border-orange-500/30 bg-orange-500/10 text-orange-700 dark:text-orange-300',
+      completed: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    })[value] ?? ''
+  const recipients = data.recipients ?? []
+  const recipientLabel = (name: string) => (name ? name : t('history.unassigned'))
 
   // Its own axis, kept out of the payment tabs: "unpaid" and "never opened"
   // are different questions and a workshop chasing one often wants both.
@@ -265,19 +282,19 @@ export default function BillingClient({
     switch (status.toLowerCase()) {
       case 'paid':
         return (
-          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 text-[10px]">
+          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 text-[9px]">
             {t('history.statusPaid')}
           </Badge>
         )
       case 'partial':
         return (
-          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 text-[10px]">
+          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 text-[9px]">
             {t('history.statusPartial')}
           </Badge>
         )
       case 'unpaid':
         return (
-          <Badge className="bg-red-100 text-red-800 hover:bg-red-100 text-[10px]">
+          <Badge className="bg-red-100 text-red-800 hover:bg-red-100 text-[9px]">
             {t('history.statusUnpaid')}
           </Badge>
         )
@@ -300,7 +317,7 @@ export default function BillingClient({
       const seen = record.lastViewedAt ? formatDate(new Date(record.lastViewedAt)) : ''
       return (
         <Badge
-          className="bg-sky-100 text-sky-800 hover:bg-sky-100 text-[10px]"
+          className="bg-sky-100 text-sky-800 hover:bg-sky-100 text-[9px]"
           title={seen ? t('history.deliveryViewedOn', { date: seen }) : undefined}
         >
           {t('history.deliveryViewed')}
@@ -308,7 +325,7 @@ export default function BillingClient({
       )
     }
     if (state === 'sent') {
-      return <Badge variant="outline" className="text-[10px]">{t('history.deliverySent')}</Badge>
+      return <Badge variant="outline" className="text-[9px]">{t('history.deliverySent')}</Badge>
     }
     return <span className="text-muted-foreground">{'\u2014'}</span>
   }
@@ -525,6 +542,9 @@ export default function BillingClient({
                     {record.customer && <p className="truncate">{record.customer.name}</p>}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                    <Badge variant="outline" className={cn('text-[9px]', workStatusClass(record.workStatus))}>
+                      {workStatusLabel(record.workStatus)}
+                    </Badge>
                     {getStatusBadge(record.status)}
                     {getDeliveryBadge(record)}
                     <span className={cn('font-medium', getBalanceColor(record.status))}>
@@ -549,7 +569,7 @@ export default function BillingClient({
         className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-md border md:flex"
         {...tableNav.containerProps}
       >
-        <Table containerClassName="min-h-0 flex-1" className="table-fixed text-xs">
+        <Table containerClassName="min-h-0 flex-1" className="table-fixed text-[10px]">
           <TableHeader sticky>
             <TableRow>
               <TableHead className="w-[110px]">
@@ -622,14 +642,24 @@ export default function BillingClient({
                   <SortIcon column="delivery" />
                 </button>
               </TableHead>
+              <TableHead className="w-[100px]">{t('history.columnWorkStatus')}</TableHead>
               <TableHead className="w-[100px] text-right">{t('history.columnPaid')}</TableHead>
+              {recipients.map((recipient) => (
+                <TableHead
+                  key={`recipient-${recipient || 'none'}`}
+                  className="w-[100px] text-right"
+                  title={t('history.columnReceivedBy')}
+                >
+                  {recipientLabel(recipient)}
+                </TableHead>
+              ))}
               <TableHead className="w-[180px] text-right">{t('history.columnBalance')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.records.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="p-0">
+                <TableCell colSpan={10 + recipients.length} className="p-0">
                   {emptyState(true)}
                 </TableCell>
               </TableRow>
@@ -667,7 +697,23 @@ export default function BillingClient({
                     <TableCell>{formatDate(new Date(record.serviceDate))}</TableCell>
                     <TableCell className="text-right">{fmt(record.totalAmount)}</TableCell>
                     <TableCell>{getDeliveryBadge(record)}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={cn('text-[9px]', workStatusClass(record.workStatus))}>
+                        {workStatusLabel(record.workStatus)}
+                      </Badge>
+                    </TableCell>
                     <TableCell className="text-right">{fmt(record.totalPaid)}</TableCell>
+                    {recipients.map((recipient) => {
+                      const amount = record.recipientPayments?.[recipient] ?? 0
+                      return (
+                        <TableCell
+                          key={`${record.id}-${recipient || 'none'}`}
+                          className="text-right tabular-nums text-muted-foreground"
+                        >
+                          {amount > 0 ? fmt(amount) : ''}
+                        </TableCell>
+                      )
+                    })}
                     <TableCell
                       className={cn(
                         'whitespace-nowrap text-right font-medium',

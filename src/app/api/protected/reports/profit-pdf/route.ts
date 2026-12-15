@@ -76,7 +76,7 @@ export async function GET(request: Request) {
   const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
   const logoFile = await loadPrintLogo(logoPath)
   const cacheKey = pdfCacheKey({
-    renderer: 'planilla-v2',
+    renderer: 'planilla-v8',
     organizationId: ctx.organizationId,
     from,
     to,
@@ -163,6 +163,7 @@ export async function GET(request: Request) {
         .toUpperCase(),
     statusLabel: (tone) =>
       t(tone === 'paid' ? 'paidStatus' : tone === 'partial' ? 'partial' : 'pending'),
+    dayExpensesLabel: t('dayExpenses'),
     expensesTotal:
       expensesResult.success && expensesResult.data ? expensesResult.data.total : 0,
     expenses: planillaExpenses,

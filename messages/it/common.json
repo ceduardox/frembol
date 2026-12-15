@@ -305,6 +305,11 @@
     "viewDetail": "View detail",
     "expenseDetailDescription": "Details of the expenses deducted from profit.",
     "expensesColumn": "Expenses",
-    "expenseAmountColumn": "Expense amount"
+    "expenseAmountColumn": "Expense amount",
+    "dayExpenses": "Day expenses",
+    "filterToday": "Today",
+    "filterYesterday": "Yesterday",
+    "filterWeek": "This week",
+    "filterMonth": "This month"
   }
 }

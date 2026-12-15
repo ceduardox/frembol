@@ -369,7 +369,7 @@ export function ModernDetails(props: ModernDetailsProps) {
               has its own field in the invoice card, below. */}
             <input type="hidden" name="title" value={props.title} />
             {/* Outside the lock: a locked invoice still moves along. */}
-            {!(partMode || pureWash) && (
+            {!pureWash && (
             <div className="hidden md:block">
               <StatusStepper
                 status={formState.status}
@@ -817,7 +817,7 @@ export function ModernDetails(props: ModernDetailsProps) {
         saving={props.saving}
         dirty={formState.hasUnsavedChanges}
         locked={locked}
-        hideSystemStatuses={partMode || pureWash}
+        hideSystemStatuses={pureWash}
       />
       <MoneyBar
         total={formState.displayTotal}

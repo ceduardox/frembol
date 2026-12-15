@@ -120,7 +120,7 @@ export function ProfitPlanillaClient({
   const t = useTranslations('common.salaries')
   const te = useTranslations('expenses')
   const locale = useLocale()
-  const { dateFormat } = useDateSettings()
+  const { dateFormat, weekStartDay } = useDateSettings()
   const today = todayIso()
   const defaultStart = initialStart ?? addDaysIso(today, -30)
   const defaultEnd = initialEnd ?? today
@@ -211,6 +211,24 @@ export function ProfitPlanillaClient({
     void load(startDate, endDate)
   }
 
+  const applyRange = (from: string, to: string) => {
+    if (from > to) return
+    setStartDate(from)
+    setEndDate(to)
+    void load(from, to)
+  }
+
+  const weekStartOffset = (() => {
+    const day = new Date(`${today}T12:00:00`).getDay()
+    return (day - weekStartDay + 7) % 7
+  })()
+  const quickRanges = [
+    { key: 'filterToday', from: today, to: today },
+    { key: 'filterYesterday', from: addDaysIso(today, -1), to: addDaysIso(today, -1) },
+    { key: 'filterWeek', from: addDaysIso(today, -weekStartOffset), to: today },
+    { key: 'filterMonth', from: `${today.slice(0, 7)}-01`, to: today },
+  ]
+
   const model = useMemo(() => {
     const search = query.trim().toLowerCase()
     const filtered = jobs.filter((job) => {
@@ -226,6 +244,7 @@ export function ProfitPlanillaClient({
       dayLabel,
       statusLabel: (tone) =>
         t(tone === 'paid' ? 'paidStatus' : tone === 'partial' ? 'partial' : 'pending'),
+      dayExpensesLabel: t('dayExpenses'),
       expensesTotal: periodExpensesTotal,
       expenses: periodExpenses.map((expense) => ({
         date: expense.date.slice(0, 10),
@@ -344,6 +363,24 @@ export function ProfitPlanillaClient({
       </div>
 
       <div className="bg-card rounded-xl border p-4 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          {quickRanges.map((range) => {
+            const active = startDate === range.from && endDate === range.to
+            return (
+              <Button
+                key={range.key}
+                type="button"
+                variant={active ? 'default' : 'outline'}
+                size="sm"
+                className="h-8 text-xs"
+                onClick={() => applyRange(range.from, range.to)}
+                disabled={loading}
+              >
+                {t(range.key)}
+              </Button>
+            )
+          })}
+        </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1.5">
             <Label htmlFor="planilla-from">{t('fromDate')}</Label>
@@ -466,7 +503,7 @@ export function ProfitPlanillaClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <SummaryMetric
           label={t('utility')}
           value={model.totals.utility}
@@ -479,6 +516,7 @@ export function ProfitPlanillaClient({
           onClick={() => setExpensesOpen(true)}
           action={t('viewDetail')}
         />
+        <SummaryMetric label={t('workAmount')} value={model.totals.amount} />
       </div>
       <div className="bg-card overflow-hidden rounded-xl border shadow-sm">
         {loading && jobs.length === 0 ? (
@@ -649,7 +687,10 @@ export function ProfitPlanillaClient({
                 {day.rows.map((row, rowIndex) => (
                   <div
                     key={`${row.orderNumber}-${rowIndex}`}
-                    className="space-y-2 border-b p-3 last:border-b-0"
+                    className={cn(
+                      'space-y-2 border-b p-3 last:border-b-0',
+                      row.isDayExpenses && 'bg-sky-500/[0.07] dark:bg-sky-400/[0.09]'
+                    )}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -858,7 +899,13 @@ function DayRows({
         </td>
       </tr>
       {day.rows.map((row, rowIndex) => (
-        <tr key={`${row.orderNumber}-${rowIndex}`} className="hover:bg-muted/30 align-top">
+        <tr
+          key={`${row.orderNumber}-${rowIndex}`}
+          className={cn(
+            'hover:bg-muted/30 align-top',
+            row.isDayExpenses && 'bg-sky-500/[0.07] dark:bg-sky-400/[0.09]'
+          )}
+        >
           {visibleColumns.map((column) => (
             <PlanillaCell
               key={column.key}

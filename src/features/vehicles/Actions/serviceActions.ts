@@ -27,8 +27,12 @@ import { releaseFiles } from '@/lib/files/manager'
 import { serviceRecordFileUrls } from '@/lib/files/collect'
 import { resolveInvoicePrefix } from '@/lib/invoice-utils'
 import { workshopTimeZone } from '@/lib/workshop-timezone'
-import { endOfWorkshopDay, toSafeWorkshopDate } from '@/lib/workshop-datetime'
-import { zonedDayKey } from '@/lib/timezone'
+import {
+  endOfWorkshopDay,
+  parseWorkshopDateTime,
+  toSafeWorkshopDate,
+} from '@/lib/workshop-datetime'
+import { zonedDayKey, zonedParts } from '@/lib/timezone'
 import { serviceDateOrderBy } from '@/lib/date-sort'
 import { notificationBus } from '@/lib/notification-bus'
 import { PermissionAction, PermissionSubject } from '@/lib/permissions'
@@ -720,6 +724,28 @@ export async function updateServiceRecord(input: unknown) {
         : null
       const movedServiceDate =
         data.serviceDate !== undefined ? toSafeWorkshopDate(data.serviceDate, timeZone) : undefined
+      // Reports, lists and the work board place a job by its start date. When
+      // the editable arrival/service date moves to another day, carry the
+      // scheduled start (and its duration) to that same day so every screen
+      // shows the edited date.
+      let syncedStartDateTime: Date | undefined
+      let syncedEndDateTime: Date | undefined
+      if (
+        movedServiceDate &&
+        zonedDayKey(movedServiceDate, timeZone) !==
+          zonedDayKey(existing.startDateTime ?? existing.serviceDate, timeZone)
+      ) {
+        const newDay = zonedDayKey(movedServiceDate, timeZone)
+        if (existing.startDateTime) {
+          const startParts = zonedParts(existing.startDateTime, timeZone)
+          const clock = `${String(startParts.hour).padStart(2, '0')}:${String(startParts.minute).padStart(2, '0')}`
+          syncedStartDateTime = parseWorkshopDateTime(`${newDay}T${clock}`, timeZone)
+          if (existing.endDateTime) {
+            const duration = existing.endDateTime.getTime() - existing.startDateTime.getTime()
+            syncedEndDateTime = new Date(syncedStartDateTime.getTime() + duration)
+          }
+        }
+      }
       const warrantyExpiresAt =
         warranty || movedServiceDate
           ? warrantyExpiryFor(
@@ -812,6 +838,8 @@ export async function updateServiceRecord(input: unknown) {
             otNumber: recordData.otNumber !== undefined ? recordData.otNumber || null : undefined,
             mileage: recordData.mileage !== undefined ? (recordData.mileage ?? null) : undefined,
             serviceDate: toSafeWorkshopDate(data.serviceDate, timeZone),
+            ...(syncedStartDateTime ? { startDateTime: syncedStartDateTime } : {}),
+            ...(syncedEndDateTime ? { endDateTime: syncedEndDateTime } : {}),
             // An emptied date clears it; the invoice then falls back to the
             // scheduled start or the service date, as it did before one was set.
             invoiceDate:

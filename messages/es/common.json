@@ -305,6 +305,11 @@
     "viewDetail": "Ver detalle",
     "expenseDetailDescription": "Detalle de los gastos descontados de la utilidad.",
     "expensesColumn": "Gastos",
-    "expenseAmountColumn": "Monto gasto"
+    "expenseAmountColumn": "Monto gasto",
+    "dayExpenses": "Gastos del día",
+    "filterToday": "Hoy",
+    "filterYesterday": "Ayer",
+    "filterWeek": "Esta semana",
+    "filterMonth": "Este mes"
   }
 }

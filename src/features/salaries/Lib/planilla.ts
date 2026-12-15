@@ -20,6 +20,8 @@ export interface PlanillaBuildOptions {
   date: (isoDate: string) => string
   dayLabel: (isoDate: string) => string
   statusLabel: (tone: PlanillaStatusTone) => string
+  /** Label for the dedicated row that lists a day's business expenses. */
+  dayExpensesLabel?: string
   /** Business expenses in the same window; they reduce net utility. */
   expensesTotal?: number
   expenses?: PlanillaExpense[]
@@ -77,6 +79,7 @@ export function buildPlanillaModel(
   const totalPayments = recipients.map(() => 0)
   const rowCosts = new Map<ProfitPlanillaRow, number>()
   const rowUtilities = new Map<ProfitPlanillaRow, number>()
+  const dayCharged = new Map<string, number>()
   let totalPm = 0
   let totalLabor = 0
   let totalCharged = 0
@@ -113,17 +116,6 @@ export function buildPlanillaModel(
       byDay.set(job.date, day)
     }
 
-    const materialExpenseItems = visibleParts
-      .map((part) => {
-        const cost = part.unitCost * part.quantity
-        return {
-          label: `Material · ${part.name}${part.partNumber ? ` · ${part.partNumber}` : ''} ×${formatQuantity(part.quantity)}`,
-          amount: options.money(cost),
-          cost,
-        }
-      })
-      .filter((item) => item.cost > 0)
-
     const row: ProfitPlanillaRow = {
       date: day.rows.length === 0 ? options.date(job.date) : '',
       customer: job.customer || '-',
@@ -135,7 +127,7 @@ export function buildPlanillaModel(
         ? visibleParts
             .map(
               (part) =>
-                `${part.name}${part.partNumber ? ` · ${part.partNumber}` : ''} ×${formatQuantity(part.quantity)}`
+                `${part.name}${part.partNumber ? ` · ${part.partNumber}` : ''} ×${formatQuantity(part.quantity)} — ${options.money(part.unitCost * part.quantity)}`
             )
             .join('\n')
         : '',
@@ -147,13 +139,11 @@ export function buildPlanillaModel(
       credit: credit > 0 ? options.money(credit) : '',
       status: options.statusLabel(tone),
       statusTone: tone,
-      expenses: materialExpenseItems
-        .map((item) => `${item.label} — ${item.amount}`)
-        .join('\n'),
-      expenseItems: materialExpenseItems.length
-        ? materialExpenseItems.map((item) => ({ label: item.label, amount: item.amount }))
-        : undefined,
-      expenseAmount: partsCost > 0 ? options.money(partsCost) : '',
+      // Material costs stay beside each item in the materials column; the
+      // Gastos and Monto gasto columns belong to the day's expense row.
+      expenses: '',
+      expenseItems: undefined,
+      expenseAmount: '',
       payments: recipients.map((recipient) => {
         const value = paymentMap.get(recipient) ?? 0
         return value > 0 ? options.money(value) : ''
@@ -165,6 +155,7 @@ export function buildPlanillaModel(
     totalPm += partsPrice
     totalLabor += laborAmount
     totalCharged += charged
+    dayCharged.set(job.date, (dayCharged.get(job.date) ?? 0) + charged)
     totalPaid += paid
     totalCredit += credit
     recipients.forEach((recipient, index) => {
@@ -208,41 +199,41 @@ export function buildPlanillaModel(
         amount: options.money(expense.amount),
       }
     })
-    const firstRow = day.rows[0]
-    if (firstRow) {
-      const existingText = firstRow.expenses
-      firstRow.expenses = [existingText, detail].filter(Boolean).join('\n')
-      firstRow.expenseItems = [...(firstRow.expenseItems ?? []), ...expenseItems]
-      const rowCost = (rowCosts.get(firstRow) ?? 0) + dayExpenseTotal
-      const rowUtility = (rowUtilities.get(firstRow) ?? 0) - dayExpenseTotal
-      rowCosts.set(firstRow, rowCost)
-      rowUtilities.set(firstRow, rowUtility)
-      firstRow.expenseAmount = options.money(rowCost)
-      firstRow.utility = options.money(rowUtility)
-    } else {
-      const row: ProfitPlanillaRow = {
-        date: options.date(date),
-        customer: '',
-        detail: '',
-        pu: '',
-        materials: '',
-        pm: '',
-        utility: options.money(-dayExpenseTotal),
-        orderNumber: '',
-        amount: '',
-        paid: '',
-        credit: '',
-        status: '',
-        statusTone: 'pending',
-        expenses: detail,
-        expenseItems,
-        expenseAmount: options.money(dayExpenseTotal),
-        payments: recipients.map(() => ''),
-      }
-      rowCosts.set(row, dayExpenseTotal)
-      rowUtilities.set(row, -dayExpenseTotal)
-      day.rows.push(row)
+    // The day's business expenses get their own row under the day's jobs, so
+    // they are never mingled with a customer's material costs or utility. The
+    // Monto trabajo column shows the day's total charged work on this row.
+    const dayWorkTotal = dayCharged.get(date) ?? 0
+    // This bottom row is the day's subtotal: it shows the day's net utility
+    // (every job's utility minus the day's expenses). The totals map still
+    // stores only the expense impact so summing rows does not double count.
+    const dayJobsUtility = day.rows.reduce(
+      (sum, dayRow) => sum + (rowUtilities.get(dayRow) ?? 0),
+      0
+    )
+    const dayUtilityTotal = dayJobsUtility - dayExpenseTotal
+    const row: ProfitPlanillaRow = {
+      date: day.rows.length === 0 ? options.date(date) : '',
+      customer: '',
+      detail: options.dayExpensesLabel ?? '',
+      pu: '',
+      materials: '',
+      pm: '',
+      utility: options.money(dayUtilityTotal),
+      orderNumber: '',
+      amount: dayWorkTotal > 0 ? options.money(dayWorkTotal) : '',
+      paid: '',
+      credit: '',
+      status: '',
+      statusTone: 'pending',
+      expenses: detail,
+      expenseItems,
+      expenseAmount: options.money(dayExpenseTotal),
+      isDayExpenses: true,
+      payments: recipients.map(() => ''),
     }
+    rowCosts.set(row, dayExpenseTotal)
+    rowUtilities.set(row, -dayExpenseTotal)
+    day.rows.push(row)
   }
 
   const totalGastos = [...rowCosts.values()].reduce((sum, value) => sum + value, 0)

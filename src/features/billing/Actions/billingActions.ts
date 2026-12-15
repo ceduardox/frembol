@@ -172,6 +172,7 @@ export async function getBillingHistory(params: {
             sent_at: Date | null
             view_count: number
             last_viewed_at: Date | null
+            work_status: string
           }[]
         >(Prisma.sql`
         SELECT
@@ -193,7 +194,8 @@ export async function getBillingHistory(params: {
           sub.customer_name,
           sub.sent_at,
           sub.view_count,
-          sub.last_viewed_at
+          sub.last_viewed_at,
+          sub.work_status
         FROM (
           SELECT
             sr.id,
@@ -217,7 +219,8 @@ export async function getBillingHistory(params: {
             c.name AS customer_name,
             sr."sentAt" AS sent_at,
             sr."viewCount" AS view_count,
-            sr."lastViewedAt" AS last_viewed_at
+            sr."lastViewedAt" AS last_viewed_at,
+            sr.status AS work_status
           FROM "public"."service_records" sr
           LEFT JOIN "public"."vehicles" v ON v.id = sr."vehicleId"
           LEFT JOIN "public"."customers" c ON c.id = COALESCE(sr."customerId", v."customerId")
@@ -258,7 +261,37 @@ export async function getBillingHistory(params: {
         LIMIT ${pageSize} OFFSET ${skip}
       `)
 
+        const recordIds = rows.map((r) => r.id)
+        const [paymentRows, configuredRecipients] = await Promise.all([
+          recordIds.length > 0
+            ? db.payment.findMany({
+                where: { serviceRecordId: { in: recordIds } },
+                select: { serviceRecordId: true, receivedBy: true, amount: true },
+              })
+            : Promise.resolve([]),
+          db.paymentRecipient.findMany({
+            where: { organizationId, isActive: true },
+            select: { name: true },
+            orderBy: { name: 'asc' },
+          }),
+        ])
+        const recipientNames = new Set(configuredRecipients.map((r) => r.name))
+        for (const payment of paymentRows) {
+          recipientNames.add(payment.receivedBy || '')
+        }
+        const recipients = [...recipientNames].sort((a, b) =>
+          a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)
+        )
+        const paymentsByRecord = new Map<string, Record<string, number>>()
+        for (const payment of paymentRows) {
+          const key = payment.receivedBy || ''
+          const map = paymentsByRecord.get(payment.serviceRecordId) ?? {}
+          map[key] = (map[key] ?? 0) + payment.amount
+          paymentsByRecord.set(payment.serviceRecordId, map)
+        }
+
         return {
+          recipients,
           records: rows.map((r) => {
             const effectiveTotal = Number(r.effective_total)
             const paidAmount = Number(r.paid_amount)
@@ -278,6 +311,7 @@ export async function getBillingHistory(params: {
               totalAmount: effectiveTotal,
               totalPaid: paidAmount,
               status: paymentStatus,
+              workStatus: r.work_status,
               vehicle: r.vehicle_id
                 ? {
                     id: r.vehicle_id,
@@ -291,6 +325,7 @@ export async function getBillingHistory(params: {
               sentAt: r.sent_at,
               viewCount: Number(r.view_count ?? 0),
               lastViewedAt: r.last_viewed_at,
+              recipientPayments: paymentsByRecord.get(r.id) ?? {},
             }
           }),
           total,
