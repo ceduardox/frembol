@@ -70,6 +70,7 @@ type ExpenseRow = {
   amount: number
   date: string
   paymentMethod: string | null
+  spentBy: string | null
   receiptUrl: string | null
 }
 
@@ -124,6 +125,7 @@ export function ExpensesClient({
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(todayKey())
   const [paymentMethod, setPaymentMethod] = useState('')
+  const [spentBy, setSpentBy] = useState('')
   const [receiptUrl, setReceiptUrl] = useState('')
   const [uploadingReceipt, setUploadingReceipt] = useState(false)
   const receiptFileRef = useRef<HTMLInputElement>(null)
@@ -136,6 +138,7 @@ export function ExpensesClient({
     setAmount('')
     setDate(todayKey())
     setPaymentMethod('')
+    setSpentBy('')
     setReceiptUrl('')
   }
 
@@ -237,6 +240,7 @@ export function ExpensesClient({
     setAmount(String(expense.amount))
     setDate(expense.date.slice(0, 10))
     setPaymentMethod(expense.paymentMethod ?? '')
+    setSpentBy(expense.spentBy ?? '')
     setReceiptUrl(expense.receiptUrl ?? '')
     setOpen(true)
   }
@@ -287,6 +291,7 @@ export function ExpensesClient({
             amount: value,
             date,
             paymentMethod,
+            spentBy,
             receiptUrl,
           })
         : await createExpense({
@@ -295,6 +300,7 @@ export function ExpensesClient({
             amount: value,
             date,
             paymentMethod,
+            spentBy,
             receiptUrl,
           })
 
@@ -421,9 +427,10 @@ export function ExpensesClient({
             <TableHeader sticky>
               <TableRow>
                 <TableHead className="w-[110px]">{t('date')}</TableHead>
-                <TableHead className="w-[150px]">{t('category')}</TableHead>
+                <TableHead className="w-[140px]">{t('category')}</TableHead>
                 <TableHead>{t('descriptionLabel')}</TableHead>
-                <TableHead className="w-[140px]">{t('paymentMethod')}</TableHead>
+                <TableHead className="w-[130px]">{t('paymentMethod')}</TableHead>
+                <TableHead className="w-[140px]">{t('spentBy')}</TableHead>
                 <TableHead className="w-[80px]">{t('receipt')}</TableHead>
                 <TableHead className="w-[110px] text-right">{t('amount')}</TableHead>
                 <TableHead className="w-[88px]" />
@@ -444,6 +451,7 @@ export function ExpensesClient({
                       ? paymentMethodLabel(expense.paymentMethod)
                       : '-'}
                   </TableCell>
+                  <TableCell className="truncate">{expense.spentBy || '-'}</TableCell>
                   <TableCell>
                     {expense.receiptUrl ? (
                       <a
@@ -711,6 +719,17 @@ export function ExpensesClient({
                 onChange={setPaymentMethod}
                 placeholder={t('paymentMethodPlaceholder')}
                 disabled={isPending}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="expense-spent-by">{t('spentBy')}</Label>
+              <Input
+                id="expense-spent-by"
+                value={spentBy}
+                onChange={(event) => setSpentBy(event.target.value)}
+                placeholder={t('spentByPlaceholder')}
+                maxLength={120}
               />
             </div>
 

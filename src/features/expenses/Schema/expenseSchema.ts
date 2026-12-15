@@ -19,6 +19,7 @@ export const createExpenseSchema = z.object({
   amount: z.coerce.number().positive('Amount must be greater than zero'),
   date: z.string().min(1),
   paymentMethod: z.string().trim().max(60).optional(),
+  spentBy: z.string().trim().max(120).optional(),
   receiptUrl: optionalUploadUrlSchema.optional(),
 })
 

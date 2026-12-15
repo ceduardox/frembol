@@ -126,6 +126,8 @@ model Expense {
   amount        Float
   date          DateTime @default(now())
   paymentMethod String?
+  /// Name of the person who made the purchase/paid the expense.
+  spentBy       String?
   receiptUrl    String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

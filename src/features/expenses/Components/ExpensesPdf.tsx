@@ -1,12 +1,13 @@
 import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 const widths = {
-  date: '11%',
-  category: '18%',
-  description: '41%',
-  method: '14%',
-  receipt: '7%',
-  amount: '9%',
+  date: '10%',
+  category: '14%',
+  description: '32%',
+  method: '12%',
+  spentBy: '16%',
+  receipt: '6%',
+  amount: '10%',
 } as const
 
 export interface ExpensesPdfRow {
@@ -14,6 +15,7 @@ export interface ExpensesPdfRow {
   category: string
   description: string
   method: string
+  spentBy: string
   receipt: string
   amount: string
 }
@@ -39,6 +41,7 @@ export interface ExpensesPdfProps {
     category: string
     description: string
     method: string
+    spentBy: string
     receipt: string
     amount: string
     empty: string
@@ -164,6 +167,7 @@ export function ExpensesPdf({
               {labels.description}
             </Text>
             <Text style={[styles.headCell, { width: widths.method }]}>{labels.method}</Text>
+            <Text style={[styles.headCell, { width: widths.spentBy }]}>{labels.spentBy}</Text>
             <Text style={[styles.headCell, { width: widths.receipt }]}>{labels.receipt}</Text>
             <Text style={[styles.headCell, styles.right, { width: widths.amount }]}>
               {labels.amount}
@@ -180,6 +184,7 @@ export function ExpensesPdf({
                   {row.description}
                 </Text>
                 <Text style={[styles.cell, { width: widths.method }]}>{row.method}</Text>
+                <Text style={[styles.cell, { width: widths.spentBy }]}>{row.spentBy}</Text>
                 <Text style={[styles.cell, { width: widths.receipt }]}>{row.receipt}</Text>
                 <Text style={[styles.cell, styles.right, { width: widths.amount }]}>
                   {row.amount}
@@ -188,7 +193,7 @@ export function ExpensesPdf({
             ))
           )}
           <View style={styles.totalsRow} wrap={false}>
-            <Text style={[styles.totalCell, { width: '89%' }]}>{labels.total.toUpperCase()}</Text>
+            <Text style={[styles.totalCell, { width: '90%' }]}>{labels.total.toUpperCase()}</Text>
             <Text style={[styles.totalCell, styles.right, { width: widths.amount }]}>
               {totals.amount}
             </Text>

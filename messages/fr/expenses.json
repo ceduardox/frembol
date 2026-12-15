@@ -10,6 +10,8 @@
   "date": "Date",
   "paymentMethod": "Payment method",
   "paymentMethodPlaceholder": "Cash, transfer...",
+  "spentBy": "Spent by",
+  "spentByPlaceholder": "Name of the person",
   "from": "From",
   "to": "To",
   "filter": "Filter",

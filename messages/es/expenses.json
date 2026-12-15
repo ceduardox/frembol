@@ -10,6 +10,8 @@
   "date": "Fecha",
   "paymentMethod": "Forma de pago",
   "paymentMethodPlaceholder": "Efectivo, transferencia...",
+  "spentBy": "Quién gastó",
+  "spentByPlaceholder": "Nombre de la persona",
   "from": "Desde",
   "to": "Hasta",
   "filter": "Filtrar",

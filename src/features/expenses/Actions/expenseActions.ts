@@ -43,6 +43,7 @@ export async function getExpenses(input?: { from?: string; to?: string }) {
           amount: expense.amount,
           date: expense.date.toISOString(),
           paymentMethod: expense.paymentMethod,
+          spentBy: expense.spentBy,
           receiptUrl: expense.receiptUrl,
         })),
         total: expenses.reduce((sum, expense) => sum + expense.amount, 0),
@@ -68,6 +69,7 @@ export async function createExpense(input: unknown) {
           amount: data.amount,
           date: atLocalNoon(data.date, await workshopTimeZone(organizationId)),
           paymentMethod: data.paymentMethod || null,
+          spentBy: data.spentBy || null,
           receiptUrl: data.receiptUrl || null,
         },
         select: { id: true },
@@ -108,6 +110,7 @@ export async function updateExpense(input: unknown) {
           ...(data.paymentMethod !== undefined
             ? { paymentMethod: data.paymentMethod || null }
             : {}),
+          ...(data.spentBy !== undefined ? { spentBy: data.spentBy || null } : {}),
           ...(data.receiptUrl !== undefined ? { receiptUrl: data.receiptUrl || null } : {}),
         },
       })

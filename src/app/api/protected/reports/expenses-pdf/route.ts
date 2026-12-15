@@ -101,6 +101,7 @@ export async function GET(request: Request) {
       category: categoryLabel(expense.category),
       description: expense.description || '-',
       method: methodLabel(expense.paymentMethod),
+      spentBy: expense.spentBy || '-',
       receipt: expense.receiptUrl ? common('receiptYes') : '-',
       amount: money(expense.amount),
     }))
@@ -126,6 +127,7 @@ export async function GET(request: Request) {
       category: t('category'),
       description: t('descriptionLabel'),
       method: t('paymentMethod'),
+      spentBy: t('spentBy'),
       receipt: t('receipt'),
       amount: t('amount'),
       empty: t('empty'),

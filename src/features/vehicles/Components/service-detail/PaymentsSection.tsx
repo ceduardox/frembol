@@ -105,6 +105,11 @@ export function PaymentsSection({
   const receiptFileRef = useRef<HTMLInputElement>(null)
   const receiptCameraRef = useRef<HTMLInputElement>(null)
   const paidInFull = displayTotal > 0 && balanceDue <= 0.005
+  const methodLabel = (value: string) => {
+    const key = `methodOptions.${value}`
+    const label = t(key as Parameters<typeof t>[0])
+    return label === key ? value : label
+  }
 
   useEffect(() => {
     getPaymentRecipients().then((result) => {
@@ -423,8 +428,8 @@ export function PaymentsSection({
                 key={payment.id}
                 className="flex items-center justify-between gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-800 dark:text-emerald-300"
               >
-                <span className="min-w-0 truncate">
-                  <strong className="font-semibold capitalize">{payment.method}</strong>
+                <span className="min-w-0 break-words">
+                  <strong className="font-semibold">{methodLabel(payment.method)}</strong>
                   {' · '}
                   {formatDate(new Date(payment.date))}
                   {payment.note ? ` · ${payment.note}` : ''}
@@ -600,8 +605,8 @@ export function PaymentsSection({
                         {formatCurrency(payment.amount, currencyCode)}
                       </td>
                       <td className="py-1.5">
-                        <Badge variant="outline" className="text-xs capitalize">
-                          {payment.method}
+                        <Badge variant="outline" className="text-xs">
+                          {methodLabel(payment.method)}
                         </Badge>
                       </td>
                       <td className="py-1.5 text-muted-foreground">{payment.note || '-'}{payment.receivedBy ? ` · ${payment.receivedBy}` : ''}</td>
