@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Serwis i naprawa wszystkich marek",
     "sloganHint": "Jedna linia pod nazwą na fakturach i ofertach.",
     "addressPlaceholder": "ul. Glowna 123\n00-001 Warszawa",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Zapisz dane firmy",
     "addNewCompany": "Dodaj nowa firmę",
     "companyName": "Nazwa firmy",

@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Ihre Meisterwerkstatt für alle Marken",
     "sloganHint": "Eine Zeile unter Ihrem Namen auf Rechnungen und Angeboten.",
     "addressPlaceholder": "Hauptstrasse 123\nEtage 1\n12345 Stadt",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Firmendetails speichern",
     "addNewCompany": "Neue Firma hinzufugen",
     "companyName": "Firmenname",

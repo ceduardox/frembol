@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Manutenção e reparação independente, todas as marcas",
     "sloganHint": "Uma linha por baixo do nome em faturas e orçamentos.",
     "addressPlaceholder": "Rua Principal, 123\n1.º Esq.\n1000-001 Lisboa",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Guardar dados da empresa",
     "addNewCompany": "Adicionar nova empresa",
     "companyName": "Nome da empresa",

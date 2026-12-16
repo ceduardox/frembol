@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Servicio y reparación para todas las marcas",
     "sloganHint": "Una línea bajo tu nombre en facturas y presupuestos.",
     "addressPlaceholder": "Calle Principal 123\nPiso 1\n12345 Ciudad",
+    "branchPhone": "Teléfono de sucursal",
+    "branchAddress": "Dirección de sucursal",
     "saveCompany": "Guardar datos de empresa",
     "addNewCompany": "Agregar nueva empresa",
     "companyName": "Nombre de la empresa",

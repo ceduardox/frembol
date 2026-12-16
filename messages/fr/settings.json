@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Entretien et réparation toutes marques",
     "sloganHint": "Une ligne sous votre nom sur les factures et les devis.",
     "addressPlaceholder": "123 Rue Principale\nEtage 1\n75001 Paris",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Enregistrer les détails",
     "addNewCompany": "Ajouter une entreprise",
     "companyName": "Nom de l'entreprise",

@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Assistenza e riparazione per tutte le marche",
     "sloganHint": "Una riga sotto il nome su fatture e preventivi.",
     "addressPlaceholder": "Via Roma 123\nInterno 100\n00100 Roma",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Salva dettagli aziendali",
     "addNewCompany": "Aggiungi nuova azienda",
     "companyName": "Nome azienda",

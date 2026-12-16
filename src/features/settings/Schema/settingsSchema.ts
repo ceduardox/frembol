@@ -3,6 +3,8 @@ import { z } from 'zod'
 export const SETTING_KEYS = {
   COMPANY_LOGO: 'workshop.logo',
   WORKSHOP_ADDRESS: 'workshop.address',
+  WORKSHOP_BRANCH_ADDRESS: 'workshop.branchAddress',
+  WORKSHOP_BRANCH_PHONE: 'workshop.branchPhone',
   /// One line under the shop's name on its documents, e.g. what it specialises
   /// in and where. Empty means the letterhead carries the name alone.
   WORKSHOP_SLOGAN: 'workshop.slogan',
@@ -279,6 +281,8 @@ export type SettingKey = (typeof SETTING_KEYS)[keyof typeof SETTING_KEYS]
 
 export const workshopSettingsSchema = z.object({
   [SETTING_KEYS.WORKSHOP_ADDRESS]: z.string().optional(),
+  [SETTING_KEYS.WORKSHOP_BRANCH_ADDRESS]: z.string().optional(),
+  [SETTING_KEYS.WORKSHOP_BRANCH_PHONE]: z.string().optional(),
   [SETTING_KEYS.WORKSHOP_SLOGAN]: z.string().max(160).optional(),
   [SETTING_KEYS.ORG_NUMBER_LABEL]: z.string().max(40).optional(),
   [SETTING_KEYS.WORKSHOP_PHONE]: z.string().optional(),

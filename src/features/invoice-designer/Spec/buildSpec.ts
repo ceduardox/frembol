@@ -526,13 +526,17 @@ function frembolLetterhead(
     (data.meta.title || '').toLowerCase().includes('quote')
   const serialNo = (data.meta.number || '').replace(/^[^\d]*/, '') || data.meta.number || '100961'
 
-  const sucursalDir =
-    data.fields['company_branch_address'] ||
-    '6to anillo Av. Radial 27 Esq. Hecho de los apóstoles y San Pedro'
-  const sucursalTel = data.fields['company_branch_phone'] || '69060210 / 75685572'
-  const centralDir = data.fields['company_address'] || '6to anillo Av. Piraí y Radial 17 1/2'
-  const centralTel = data.fields['company_phone'] || '69060210 / 76004917'
-  const email = data.fields['company_email'] || 'frembol.santacruz@gmail.com'
+  // Every line comes from the active organization's settings; nothing is
+  // hardcoded to one workshop's addresses, phones or email.
+  const sucursalDir = data.fields['company_branch_address'] || ''
+  const sucursalTel = data.fields['company_branch_phone'] || ''
+  const centralDir = data.fields['company_address'] || ''
+  const centralTel = data.fields['company_phone_raw'] || ''
+  const email = data.fields['company_email'] || ''
+  const contactLine = (phone: string) =>
+    [phone ? `Telf: ${phone}` : '', email ? `Correo: ${email}` : '']
+      .filter(Boolean)
+      .join('  |  ')
 
   return {
     kind: 'row',
@@ -599,7 +603,7 @@ function frembolLetterhead(
                     },
                     {
                       kind: 'text',
-                      text: `Telf: ${sucursalTel}  |  Correo: ${email}`,
+                      text: contactLine(sucursalTel),
                       style: { color: '#2b3947', fontSize: 5.5 },
                     },
                   ],
@@ -620,7 +624,7 @@ function frembolLetterhead(
                     },
                     {
                       kind: 'text',
-                      text: `Telf: ${centralTel}  |  Correo: ${email}`,
+                      text: contactLine(centralTel),
                       style: { color: '#2b3947', fontSize: 5.5 },
                     },
                   ],

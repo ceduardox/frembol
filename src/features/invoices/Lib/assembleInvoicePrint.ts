@@ -462,6 +462,8 @@ async function assembleLive(
     address: settingsMap['workshop.address'] || '',
     phone: settingsMap['workshop.phone'] || '',
     email: settingsMap['workshop.email'] || '',
+    branchAddress: settingsMap['workshop.branchAddress'] || '',
+    branchPhone: settingsMap['workshop.branchPhone'] || '',
     slogan: settingsMap['workshop.slogan'] || undefined,
   }
   const serviceType = settingsMap['workshop.serviceType'] === 'marine' ? 'marine' : 'automotive'

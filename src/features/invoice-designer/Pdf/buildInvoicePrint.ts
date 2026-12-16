@@ -250,6 +250,9 @@ export function buildInvoicePrintSpec(input: InvoicePrintInput): DocumentSpec {
     company_name: shopDisplayName,
     company_slogan: workshop?.slogan?.trim() || '',
     company_address: workshop?.address || '',
+    company_branch_address: workshop?.branchAddress || '',
+    company_branch_phone: workshop?.branchPhone || '',
+    company_phone_raw: workshop?.phone || '',
     company_phone: workshop?.phone
       ? labels.tel
         ? fillTemplate(labels.tel, { phone: workshop.phone })

@@ -35,6 +35,10 @@ export function CompanySettings({
   )
   const [workshopSlogan, setWorkshopSlogan] = useState(settings[SETTING_KEYS.WORKSHOP_SLOGAN] || '')
   const [workshopPhone, setWorkshopPhone] = useState(settings[SETTING_KEYS.WORKSHOP_PHONE] || '')
+  const [branchAddress, setBranchAddress] = useState(
+    settings[SETTING_KEYS.WORKSHOP_BRANCH_ADDRESS] || ''
+  )
+  const [branchPhone, setBranchPhone] = useState(settings[SETTING_KEYS.WORKSHOP_BRANCH_PHONE] || '')
   const [workshopEmail, setWorkshopEmail] = useState(settings[SETTING_KEYS.WORKSHOP_EMAIL] || '')
   const [orgNumber, setOrgNumber] = useState(settings[SETTING_KEYS.INVOICE_ORG_NUMBER] || '')
   const [orgNumberLabel, setOrgNumberLabel] = useState(
@@ -54,6 +58,8 @@ export function CompanySettings({
         [SETTING_KEYS.WORKSHOP_ADDRESS]: workshopAddress,
         [SETTING_KEYS.WORKSHOP_SLOGAN]: workshopSlogan,
         [SETTING_KEYS.WORKSHOP_PHONE]: workshopPhone,
+        [SETTING_KEYS.WORKSHOP_BRANCH_ADDRESS]: branchAddress,
+        [SETTING_KEYS.WORKSHOP_BRANCH_PHONE]: branchPhone,
         [SETTING_KEYS.WORKSHOP_EMAIL]: workshopEmail,
         [SETTING_KEYS.INVOICE_ORG_NUMBER]: orgNumber,
         [SETTING_KEYS.ORG_NUMBER_LABEL]: orgNumberLabel.trim(),
@@ -255,6 +261,29 @@ export function CompanySettings({
               rows={2}
               value={workshopAddress}
               onChange={(e) => setWorkshopAddress(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="branchPhone" className="text-xs">
+              {t('company.branchPhone')}
+            </Label>
+            <Input
+              id="branchPhone"
+              placeholder={t('company.phonePlaceholder')}
+              value={branchPhone}
+              onChange={(e) => setBranchPhone(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="branchAddress" className="text-xs">
+              {t('company.branchAddress')}
+            </Label>
+            <Textarea
+              id="branchAddress"
+              placeholder={t('company.addressPlaceholder')}
+              rows={2}
+              value={branchAddress}
+              onChange={(e) => setBranchAddress(e.target.value)}
             />
           </div>
         </AppCard>

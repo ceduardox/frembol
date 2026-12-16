@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Обслуживание и ремонт любых марок",
     "sloganHint": "Одна строка под названием на счетах и предложениях.",
     "addressPlaceholder": "ул. Главная, 123\nОфис 100\nМосква, 123456",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Сохранить данные компании",
     "addNewCompany": "Добавить новую компанию",
     "companyName": "Название компании",

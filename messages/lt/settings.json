@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Visų markių aptarnavimas ir remontas",
     "sloganHint": "Viena eilutė po pavadinimu sąskaitose ir pasiūlymuose.",
     "addressPlaceholder": "Gatvės g. 1\nKab. 100\nMiestas, LT-12345",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Išsaugoti įmonės informaciją",
     "addNewCompany": "Pridėti naują įmonę",
     "companyName": "Įmonės pavadinimas",

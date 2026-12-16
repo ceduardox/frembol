@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Serviço e reparo para todas as marcas",
     "sloganHint": "Uma linha abaixo do nome em faturas e orçamentos.",
     "addressPlaceholder": "Rua Principal 123\nSala 100\n01234-567 São Paulo",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Salvar detalhes da empresa",
     "addNewCompany": "Adicionar nova empresa",
     "companyName": "Nome da empresa",

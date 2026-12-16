@@ -130,6 +130,9 @@ export interface WorkshopInfo {
   address: string
   phone: string
   email: string
+  /** Branch (sucursal) address and phone, for letterheads with two sites. */
+  branchAddress?: string
+  branchPhone?: string
   /** One line under the name, set in Company details. */
   slogan?: string
 }

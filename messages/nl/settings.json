@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Onderhoud en reparatie voor alle merken",
     "sloganHint": "Eén regel onder uw naam op facturen en offertes.",
     "addressPlaceholder": "Hoofdstraat 123\n1000 AB Amsterdam",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Bedrijfsgegevens opslaan",
     "addNewCompany": "Nieuw bedrijf toevoegen",
     "companyName": "Bedrijfsnaam",

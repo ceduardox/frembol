@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Service og reparasjon for alle merker",
     "sloganHint": "Én linje under navnet på fakturaer og tilbud.",
     "addressPlaceholder": "Hovedgaten 123\n0001 Oslo",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Lagre bedriftsdetaljer",
     "addNewCompany": "Legg til ny bedrift",
     "companyName": "Bedriftsnavn",

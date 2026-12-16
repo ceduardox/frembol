@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Independent service and repair, every make",
     "sloganHint": "One line under your name on invoices and quotes.",
     "addressPlaceholder": "123 Main Street\nSuite 100\nCity, State 12345",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Save Company Details",
     "addNewCompany": "Add New Company",
     "companyName": "Company Name",

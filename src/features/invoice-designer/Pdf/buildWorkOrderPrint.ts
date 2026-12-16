@@ -254,6 +254,9 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
     company_name: shopDisplayName,
     company_slogan: workshop?.slogan?.trim() || '',
     company_address: workshop?.address || '',
+    company_branch_address: workshop?.branchAddress || '',
+    company_branch_phone: workshop?.branchPhone || '',
+    company_phone_raw: workshop?.phone || '',
     company_phone: workshop?.phone
       ? fillTemplate(L('tel', 'Tel: {phone}'), { phone: workshop.phone })
       : '',

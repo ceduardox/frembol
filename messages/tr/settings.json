@@ -191,6 +191,8 @@
     "sloganPlaceholder": "Tüm markalara servis ve onarım",
     "sloganHint": "Faturalarda ve tekliflerde adınızın altındaki tek satır.",
     "addressPlaceholder": "Atatürk Cad. No: 123\nKat: 1\n34000 İstanbul",
+    "branchPhone": "Branch phone",
+    "branchAddress": "Branch address",
     "saveCompany": "Şirket Bilgilerini Kaydet",
     "addNewCompany": "Yeni Şirket Ekle",
     "companyName": "Şirket Adı",
