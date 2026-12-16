@@ -219,6 +219,7 @@ export function DetailsLeftColumn({
           paymentLoading={actions.paymentLoading}
           deletingPayment={actions.deletingPayment}
           extraAction={payCode}
+          isProforma={record.isProforma}
         />
         <InvoiceSummary
           hasPartItems={formState.partItems.length > 0}

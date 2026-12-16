@@ -169,6 +169,7 @@ export function useServiceActions({
       invoiceNumber: optionalText('invoiceNumber'),
       otNumber: optionalText('otNumber'),
       showScheduledOnPdf: checkboxValue('showScheduledOnPdf'),
+      isProforma: checkboxValue('isProforma'),
       invoiceDate: optionalText('invoiceDate'),
       invoiceDueDate: optionalText('invoiceDueDate'),
       // Blank rows are somebody halfway through typing, not a concern.

@@ -119,6 +119,7 @@ export interface ServiceDetail {
   invoiceNumber: string | null
   otNumber: string | null
   showScheduledOnPdf: boolean
+  isProforma: boolean
   discountType: string | null
   discountValue: number
   discountAmount: number

@@ -109,6 +109,8 @@ export interface DocumentData {
    */
   lineGroups?: LineGroup[]
   findings: { severity: string; color: string; description: string; notes: string }[]
+  /** Explicit proforma flag from the record; undefined keeps the title fallback for quotes. */
+  isProforma?: boolean
   totals: TotalLine[]
   /** Total already paid, formatted, for layouts with an "A cuenta" box. */
   paidTotal?: string
@@ -521,9 +523,11 @@ function frembolLetterhead(
 ): Node {
   const { day, month, year } = parseDateParts(data.meta.date)
   const isProforma =
-    (data.meta.title || '').toLowerCase().includes('pro') ||
-    (data.meta.title || '').toLowerCase().includes('presupuesto') ||
-    (data.meta.title || '').toLowerCase().includes('quote')
+    data.isProforma !== undefined
+      ? data.isProforma
+      : (data.meta.title || '').toLowerCase().includes('pro') ||
+        (data.meta.title || '').toLowerCase().includes('presupuesto') ||
+        (data.meta.title || '').toLowerCase().includes('quote')
   const serialNo = (data.meta.number || '').replace(/^[^\d]*/, '') || data.meta.number || '100961'
 
   // Every line comes from the active organization's settings; nothing is

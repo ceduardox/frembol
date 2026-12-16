@@ -451,6 +451,7 @@ export function buildWorkOrderPrintSpec(input: WorkOrderPrintInput): DocumentSpe
     parts,
     labor,
     findings,
+    isProforma: data.isProforma === true,
     totals,
     paidTotal: paymentSummary ? money(paymentSummary.totalPaid) : undefined,
     balanceDue: paymentSummary ? money(Math.max(0, balanceDue)) : undefined,

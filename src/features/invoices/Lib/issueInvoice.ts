@@ -138,9 +138,10 @@ export async function issueInvoice(
 ): Promise<boolean> {
   const record = await db.serviceRecord.findFirst({
     where: { id: recordId, organizationId },
-    select: { id: true, issuedAt: true, editUnlockedAt: true, sentAt: true },
+    select: { id: true, issuedAt: true, editUnlockedAt: true, sentAt: true, isProforma: true },
   })
   if (!record) return false
+  if (record.isProforma) return false
   if (!shouldIssue(record, reason)) return false
 
   // A backfilled invoice is dated to when it was sent, which is the
@@ -165,8 +166,8 @@ export async function issueInvoice(
 export async function reissueInvoice(recordId: string, organizationId: string): Promise<boolean> {
   const record = await db.serviceRecord.findFirst({
     where: { id: recordId, organizationId },
-    select: { id: true, issuedAt: true },
+    select: { id: true, issuedAt: true, isProforma: true },
   })
-  if (!record?.issuedAt) return false
+  if (!record?.issuedAt || record.isProforma) return false
   return captureIssue(recordId, organizationId, new Date())
 }

@@ -28,9 +28,10 @@ export async function createPayment(input: unknown) {
       // Verify ownership: serviceRecord -> vehicle -> organizationId
       const serviceRecord = await db.serviceRecord.findFirst({
         where: { id: data.serviceRecordId, organizationId },
-        select: { id: true, vehicleId: true },
+        select: { id: true, vehicleId: true, isProforma: true },
       })
       if (!serviceRecord) throw new Error('Service record not found')
+      if (serviceRecord.isProforma) throw new Error('Pro forma jobs cannot take payments.')
       const receivedBy = await resolveRecipient(organizationId, data.receivedBy)
 
       const payment = await db.payment.create({
@@ -95,6 +96,7 @@ export async function updatePayment(input: unknown) {
             select: {
               vehicleId: true,
               id: true,
+              isProforma: true,
               sentAt: true,
               manuallyPaid: true,
               totalAmount: true,
@@ -106,6 +108,9 @@ export async function updatePayment(input: unknown) {
         },
       })
       if (!payment) throw new Error('Payment not found')
+      if (payment.serviceRecord.isProforma) {
+        throw new Error('Pro forma jobs cannot take payments.')
+      }
 
       // Lowering the payment that settled a locked invoice would release the
       // lock, which is the admin-only unlock in disguise. Editing a partial
@@ -174,6 +179,7 @@ export async function deletePayment(paymentId: string) {
             select: {
               vehicleId: true,
               id: true,
+              isProforma: true,
               sentAt: true,
               manuallyPaid: true,
               totalAmount: true,
@@ -185,6 +191,9 @@ export async function deletePayment(paymentId: string) {
         },
       })
       if (!payment) throw new Error('Payment not found')
+      if (payment.serviceRecord.isProforma) {
+        throw new Error('Pro forma jobs cannot take payments.')
+      }
 
       // Recording payments is always allowed, but removing the payment that
       // settled a locked invoice would release the lock — the admin-only

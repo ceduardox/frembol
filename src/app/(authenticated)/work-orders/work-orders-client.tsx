@@ -97,6 +97,7 @@ interface WorkOrder {
   totalAmount: number
   totalPaid: number
   paymentStatus: 'paid' | 'partial' | 'unpaid'
+  isProforma?: boolean
   cost: number
   serviceDate: Date
   startDateTime: Date | null
@@ -529,6 +530,11 @@ export function WorkOrdersClient({
                       {r.status}
                     </Badge>
                     {r.customStatus && <CustomStatusChip status={r.customStatus} />}
+                    {r.isProforma && (
+                      <Badge variant="outline" className="border-purple-500/30 bg-purple-500/10 text-[10px] text-purple-700 dark:text-purple-300">
+                        {t('table.proforma')}
+                      </Badge>
+                    )}
                     <Badge
                       variant="outline"
                       className={cn('text-[10px]', paymentBadgeClass(r.paymentStatus))}
@@ -744,6 +750,11 @@ export function WorkOrdersClient({
                               {r.status}
                             </Badge>
                             {r.customStatus && <CustomStatusChip status={r.customStatus} />}
+                            {r.isProforma && (
+                              <Badge variant="outline" className="border-purple-500/30 bg-purple-500/10 text-[10px] text-purple-700 dark:text-purple-300">
+                                {t('table.proforma')}
+                              </Badge>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell>

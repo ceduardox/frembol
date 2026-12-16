@@ -142,7 +142,9 @@
     },
     "designSaveFailed": "Rechnungsdesign konnte nicht geändert werden",
     "serviceDate": "Ankunftsdatum",
-    "showScheduledOnPdf": "Show scheduled date on PDF"
+    "showScheduledOnPdf": "Show scheduled date on PDF",
+    "isProforma": "Pro forma",
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order."
   },
   "parts": {
     "title": "Teile",

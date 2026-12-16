@@ -115,7 +115,7 @@ function formatDateRange(start: Date, end: Date, timeZone: string): string {
 
 async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: string) {
   const records = await db.serviceRecord.findMany({
-    where: { organizationId: orgId, startDateTime: { gte: start, lte: end } },
+    where: { organizationId: orgId, isProforma: false, startDateTime: { gte: start, lte: end } },
     select: {
       serviceDate: true,
       startDateTime: true,
@@ -241,7 +241,7 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
 
 async function fetchServices(orgId: string, start: Date, end: Date) {
   const records = await db.serviceRecord.findMany({
-    where: { organizationId: orgId, startDateTime: { gte: start, lte: end } },
+    where: { organizationId: orgId, isProforma: false, startDateTime: { gte: start, lte: end } },
     select: { type: true, status: true },
   })
   const byStatus: Record<string, number> = {}
@@ -267,7 +267,7 @@ async function fetchCustomers(orgId: string, start: Date, end: Date) {
       vehicles: {
         select: {
           serviceRecords: {
-            where: { startDateTime: { gte: start, lte: end } },
+            where: { isProforma: false, startDateTime: { gte: start, lte: end } },
             select: { totalAmount: true, cost: true },
           },
         },
@@ -297,7 +297,7 @@ async function fetchCustomers(orgId: string, start: Date, end: Date) {
 async function fetchTechnicians(orgId: string, start: Date, end: Date) {
   const records = await db.serviceRecord.findMany({
     where: {
-      organizationId: orgId,
+      organizationId: orgId, isProforma: false,
       startDateTime: { gte: start, lte: end },
       OR: [{ technicianId: { not: null } }, { techName: { not: null } }],
     },
@@ -345,7 +345,7 @@ async function fetchTechnicians(orgId: string, start: Date, end: Date) {
 
 async function fetchParts(orgId: string, start: Date, end: Date) {
   const parts = await db.servicePart.findMany({
-    where: { serviceRecord: { organizationId: orgId, startDateTime: { gte: start, lte: end } } },
+    where: { serviceRecord: { organizationId: orgId, isProforma: false, startDateTime: { gte: start, lte: end } } },
     select: {
       name: true,
       partNumber: true,
@@ -406,7 +406,7 @@ async function fetchParts(orgId: string, start: Date, end: Date) {
 
 async function fetchJobAnalytics(orgId: string, start: Date, end: Date, timeZone: string) {
   const records = await db.serviceRecord.findMany({
-    where: { organizationId: orgId, startDateTime: { gte: start, lte: end } },
+    where: { organizationId: orgId, isProforma: false, startDateTime: { gte: start, lte: end } },
     select: {
       type: true,
       totalAmount: true,
@@ -554,7 +554,7 @@ async function fetchInventory(orgId: string) {
 async function fetchPastDue(orgId: string, timeZone: string) {
   const now = new Date()
   const records = await db.serviceRecord.findMany({
-    where: { organizationId: orgId, invoiceDueDate: { lt: now }, status: { not: 'cancelled' } },
+    where: { organizationId: orgId, isProforma: false, invoiceDueDate: { lt: now }, status: { not: 'cancelled' } },
     select: {
       id: true,
       invoiceNumber: true,
@@ -637,7 +637,7 @@ async function fetchPastDue(orgId: string, timeZone: string) {
 
 async function fetchTax(orgId: string, start: Date, end: Date, timeZone: string) {
   const records = await db.serviceRecord.findMany({
-    where: { organizationId: orgId, startDateTime: { gte: start, lte: end } },
+    where: { organizationId: orgId, isProforma: false, startDateTime: { gte: start, lte: end } },
     select: {
       serviceDate: true,
       startDateTime: true,

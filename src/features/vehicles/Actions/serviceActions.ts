@@ -674,6 +674,7 @@ export async function updateServiceRecord(input: unknown) {
         where: { id: data.id, organizationId },
         include: {
           attachments: { select: { fileUrl: true, category: true } },
+          payments: { select: { id: true } },
           vehicle: {
             select: {
               id: true,
@@ -687,6 +688,12 @@ export async function updateServiceRecord(input: unknown) {
         },
       })
       if (!existing) throw new Error('Service record not found')
+      if (
+        data.isProforma === true &&
+        (existing.payments.length > 0 || existing.manuallyPaid)
+      ) {
+        throw new Error('Remove payments before marking this job as pro forma.')
+      }
 
       const {
         id,
@@ -1223,6 +1230,9 @@ export async function toggleManuallyPaid(recordId: string) {
         include: { payments: { select: { amount: true } } },
       })
       if (!record) throw new Error('Record not found')
+      if (record.isProforma && !record.manuallyPaid) {
+        throw new Error('Pro forma jobs cannot be marked as paid.')
+      }
 
       // Marking paid is always allowed — it only ever locks the document
       // further. But a flip that would *release* the lock is the admin-only

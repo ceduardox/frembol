@@ -223,6 +223,18 @@ export function InvoiceDetailsSection({
         <span className="text-xs font-medium">{t('showScheduledOnPdf')}</span>
       </label>
 
+      <label className="flex cursor-pointer items-center gap-2">
+        <input
+          id="isProforma"
+          name="isProforma"
+          type="checkbox"
+          defaultChecked={initialData.isProforma === true}
+          onChange={() => onDirty?.()}
+          className="h-4 w-4 rounded border-input accent-primary"
+        />
+        <span className="text-xs font-medium">{t('isProforma')}</span>
+      </label>
+
       <div className="space-y-1">
         <Label htmlFor="invoiceNumber" className="text-xs">
           {t('invoiceNumber')}

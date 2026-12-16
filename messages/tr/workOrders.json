@@ -30,6 +30,7 @@
       "title": "Başlık",
       "status": "Durum",
       "payment": "Payment",
+      "proforma": "Pro forma",
       "tech": "Teknisyen",
       "date": "Tarih",
       "total": "Toplam",

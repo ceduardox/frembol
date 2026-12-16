@@ -67,6 +67,7 @@ export async function getDailyProfitReport(input: unknown) {
     const records = await db.serviceRecord.findMany({
       where: {
         organizationId: ctx.organizationId,
+        isProforma: false,
         OR: [
           { startDateTime: { gte, lt } },
           { startDateTime: null, serviceDate: { gte, lt } },
@@ -274,6 +275,7 @@ export async function getJobProfitReport(input: unknown) {
     const records = await db.serviceRecord.findMany({
       where: {
         organizationId: ctx.organizationId,
+        isProforma: false,
         OR: [
           { startDateTime: { gte, lt } },
           { startDateTime: null, serviceDate: { gte, lt } },

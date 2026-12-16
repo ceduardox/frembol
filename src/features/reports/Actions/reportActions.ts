@@ -57,6 +57,7 @@ export async function getRevenueReport(params: ReportRange) {
       const records = await db.serviceRecord.findMany({
         where: {
           organizationId,
+          isProforma: false,
           startDateTime: { gte: start, lt: end },
           ...statusScope(params.completedOnly),
         },
@@ -201,6 +202,7 @@ export async function getServiceReport(params: ReportRange) {
       const records = await db.serviceRecord.findMany({
         where: {
           organizationId,
+          isProforma: false,
           startDateTime: { gte: start, lt: end },
           ...statusScope(params.completedOnly),
         },
@@ -245,6 +247,7 @@ export async function getCustomerReport(params: ReportRange) {
             select: {
               serviceRecords: {
                 where: {
+                  isProforma: false,
                   startDateTime: { gte: start, lt: end },
                   ...statusScope(params.completedOnly),
                 },
@@ -288,6 +291,7 @@ export async function getTechnicianReport(params: ReportRange) {
       const records = await db.serviceRecord.findMany({
         where: {
           organizationId,
+          isProforma: false,
           startDateTime: { gte: start, lt: end },
           ...statusScope(params.completedOnly),
           OR: [{ technicianId: { not: null } }, { techName: { not: null } }],
@@ -360,6 +364,7 @@ export async function getTechnicianTimeReport(params: ReportRange) {
         db.serviceRecord.findMany({
           where: {
             organizationId,
+            isProforma: false,
             startDateTime: { gte: start, lt: end },
             ...statusScope(params.completedOnly),
             technicianId: { not: null },
@@ -445,6 +450,7 @@ export async function getPartsUsageReport(params: ReportRange) {
         where: {
           serviceRecord: {
             organizationId,
+            isProforma: false,
             startDateTime: { gte: start, lt: end },
             ...statusScope(params.completedOnly),
           },
@@ -539,6 +545,7 @@ export async function getJobAnalyticsReport(params: ReportRange) {
       const records = await db.serviceRecord.findMany({
         where: {
           organizationId,
+          isProforma: false,
           startDateTime: { gte: start, lt: end },
           ...statusScope(params.completedOnly),
         },
@@ -634,6 +641,7 @@ export async function getCustomerRetentionReport(params: ReportRange) {
             select: {
               serviceRecords: {
                 where: {
+                  isProforma: false,
                   startDateTime: { gte: start, lt: end },
                   ...statusScope(params.completedOnly),
                 },
@@ -769,6 +777,7 @@ export async function getPastDueInvoicesReport() {
       const records = await db.serviceRecord.findMany({
         where: {
           organizationId,
+          isProforma: false,
           status: { not: 'cancelled' },
         },
         select: {
@@ -898,6 +907,7 @@ export async function getVehicleReport(params: ReportRange & { vehicleId: string
         where: {
           vehicleId: params.vehicleId,
           organizationId,
+          isProforma: false,
           startDateTime: { gte: start, lt: end },
           ...statusScope(params.completedOnly),
         },
@@ -1043,6 +1053,7 @@ export async function getTaxReport(params: ReportRange) {
       const records = await db.serviceRecord.findMany({
         where: {
           organizationId,
+          isProforma: false,
           startDateTime: { gte: start, lt: end },
           ...statusScope(params.completedOnly),
         },
@@ -1116,6 +1127,7 @@ export async function getPartPurchasesReport(params: ReportRange) {
         where: {
           serviceRecord: {
             organizationId,
+            isProforma: false,
             startDateTime: { gte: start, lt: end },
             ...statusScope(params.completedOnly),
           },

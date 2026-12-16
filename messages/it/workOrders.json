@@ -30,6 +30,7 @@
       "title": "Titolo",
       "status": "Stato",
       "payment": "Payment",
+      "proforma": "Pro forma",
       "tech": "Tecnico",
       "date": "Data",
       "total": "Totale",

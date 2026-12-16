@@ -730,6 +730,7 @@ export function ModernDetails(props: ModernDetailsProps) {
                         openFormSignal={paymentSignal}
                         extraAction={props.payCode}
                         showPriceAdjust={washMode}
+                        isProforma={record.isProforma}
                       />
                     </div>
                   </AppCard>

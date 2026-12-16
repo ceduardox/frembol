@@ -142,7 +142,9 @@
     },
     "designSaveFailed": "Impossible de changer le design de la facture",
     "serviceDate": "Date d'arrivée",
-    "showScheduledOnPdf": "Show scheduled date on PDF"
+    "showScheduledOnPdf": "Show scheduled date on PDF",
+    "isProforma": "Pro forma",
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order."
   },
   "parts": {
     "title": "Pièces",

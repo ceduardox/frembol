@@ -30,6 +30,7 @@
       "title": "Pavadinimas",
       "status": "Būsena",
       "payment": "Payment",
+      "proforma": "Pro forma",
       "tech": "Technikas",
       "date": "Data",
       "total": "Suma",

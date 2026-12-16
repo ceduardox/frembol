@@ -30,6 +30,7 @@
       "title": "Название",
       "status": "Статус",
       "payment": "Payment",
+      "proforma": "Pro forma",
       "tech": "Механик",
       "date": "Дата",
       "total": "Итого",

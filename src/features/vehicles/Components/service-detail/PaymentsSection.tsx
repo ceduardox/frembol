@@ -65,6 +65,7 @@ interface PaymentsSectionProps {
   extraAction?: ReactNode
   /** Wash services: point at the editable price lines before taking payment. */
   showPriceAdjust?: boolean
+  isProforma?: boolean
 }
 
 export function PaymentsSection({
@@ -84,6 +85,7 @@ export function PaymentsSection({
   openFormSignal = 0,
   extraAction = null,
   showPriceAdjust = false,
+  isProforma = false,
 }: PaymentsSectionProps) {
   const formatCurrency = useFormatCurrency()
   const t = useTranslations('service.payments')
@@ -405,7 +407,7 @@ export function PaymentsSection({
             variant="ghost"
             size="sm"
             className="h-7 text-xs"
-            disabled={paymentLoading}
+            disabled={paymentLoading || isProforma}
             onClick={onTogglePaid}
           >
             {paymentLoading ? (
@@ -419,7 +421,11 @@ export function PaymentsSection({
           </Button>
         </div>
 
-        {payments.length === 0 ? (
+        {isProforma ? (
+          <p className="rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-700 dark:text-purple-300">
+            {t('proformaBlocked')}
+          </p>
+        ) : payments.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('noneYet')}</p>
         ) : (
           <ul className="space-y-1.5">
@@ -493,7 +499,7 @@ export function PaymentsSection({
           </span>
         </div>
 
-        {showForm ? (
+        {isProforma ? null : showForm ? (
           paymentForm
         ) : paidInFull ? (
           <p className="text-center text-sm text-muted-foreground">{t('paidInFull')}</p>
@@ -532,7 +538,7 @@ export function PaymentsSection({
               variant="outline"
               size="sm"
               className="h-7 text-xs"
-              disabled={paymentLoading}
+              disabled={paymentLoading || isProforma}
               onClick={onTogglePaid}
             >
               {paymentLoading ? (
@@ -550,7 +556,7 @@ export function PaymentsSection({
               size="sm"
               className="h-7 text-xs"
               onClick={openAdd}
-              disabled={paidInFull}
+              disabled={paidInFull || isProforma}
             >
               <Plus className="mr-1 h-3 w-3" />
               {t('recordPayment')}
@@ -583,7 +589,13 @@ export function PaymentsSection({
             </button>
           )}
 
-          {showForm && paymentForm}
+          {isProforma ? (
+            <p className="rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-700 dark:text-purple-300">
+              {t('proformaBlocked')}
+            </p>
+          ) : (
+            showForm && paymentForm
+          )}
 
           {payments.length > 0 && (
             <div className="overflow-x-auto">

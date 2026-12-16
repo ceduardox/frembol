@@ -39,6 +39,10 @@ model ServiceRecord {
   otNumber        String?
   /// Whether the work order PDF prints the scheduled start date. Defaults on.
   showScheduledOnPdf Boolean @default(true)
+  /// A proforma is a preliminary document: its PDF ticks PRO FORMA and it is
+  /// excluded from reports, billing, payments and invoice issuance until it
+  /// is turned back into a work order.
+  isProforma      Boolean   @default(false)
   invoiceDate     DateTime?
   invoiceDueDate  DateTime?
   discountType    String?

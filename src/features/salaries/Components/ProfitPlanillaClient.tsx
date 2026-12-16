@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { DataTablePagination } from '@/components/data-table-pagination'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
@@ -145,6 +146,12 @@ export function ProfitPlanillaClient({
         'expense:amount',
       ])
   )
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+
+  useEffect(() => {
+    setPage(1)
+  }, [query, statusFilter, startDate, endDate, pageSize])
 
   const money = useCallback(
     (value: number) =>
@@ -319,6 +326,34 @@ export function ProfitPlanillaClient({
   const hasRecipients = visibleRecipients.length > 0
   const hasAnyCredit = model.days.some((day) => day.rows.some((row) => Boolean(row.credit)))
   const hasAnyPaid = model.days.some((day) => day.rows.some((row) => Boolean(row.paid)))
+  const totalRows = useMemo(
+    () => model.days.reduce((sum, day) => sum + day.rows.length, 0),
+    [model.days]
+  )
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize))
+  const currentPage = Math.min(page, totalPages)
+  const pagedDays = useMemo(() => {
+    const flat = model.days.flatMap((day) =>
+      day.rows.map((row) => ({ dateKey: day.dateKey, dayLabel: day.dayLabel, dateLabel: day.dateLabel, row }))
+    )
+    const start = (currentPage - 1) * pageSize
+    const slice = flat.slice(start, start + pageSize)
+    const grouped: ProfitPlanillaDay[] = []
+    for (const item of slice) {
+      const last = grouped[grouped.length - 1]
+      if (last && last.dateKey && last.dateKey === item.dateKey) {
+        last.rows.push(item.row)
+      } else {
+        grouped.push({
+          dateKey: item.dateKey,
+          dayLabel: item.dayLabel,
+          dateLabel: item.dateLabel,
+          rows: [item.row],
+        })
+      }
+    }
+    return grouped
+  }, [model.days, currentPage, pageSize])
   const exportQuery = `?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}`
   const hiddenParam = [...hiddenColumns].sort().join(',')
   const pdfQuery = hiddenParam
@@ -523,7 +558,7 @@ export function ProfitPlanillaClient({
           <div className="flex items-center justify-center p-12">
             <Loader2 className="text-muted-foreground h-5 w-5 animate-spin" />
           </div>
-        ) : model.days.length === 0 ? (
+        ) : totalRows === 0 ? (
           <div className="text-muted-foreground p-10 text-center text-sm">{t('planillaEmpty')}</div>
         ) : (
           <>
@@ -570,9 +605,9 @@ export function ProfitPlanillaClient({
                 )}
               </thead>
               <tbody>
-                {model.days.map((day) => (
+                {pagedDays.map((day) => (
                   <DayRows
-                    key={`${day.dateLabel}-${day.dayLabel}`}
+                    key={`${day.dateLabel}-${day.dayLabel}-${currentPage}`}
                     day={day}
                     visibleColumns={visibleColumns}
                   />
@@ -679,8 +714,8 @@ export function ProfitPlanillaClient({
           </div>
 
           <div className="divide-y md:hidden">
-            {model.days.map((day) => (
-              <div key={`${day.dateLabel}-${day.dayLabel}`}>
+            {pagedDays.map((day) => (
+              <div key={`${day.dateLabel}-${day.dayLabel}-${currentPage}`}>
                 <div className="border-l-2 border-sky-500/70 bg-muted/40 px-3 py-2 text-[11px] font-semibold tracking-wide uppercase">
                   {day.dayLabel} · {day.dateLabel}
                 </div>
@@ -806,6 +841,17 @@ export function ProfitPlanillaClient({
           </>
         )}
       </div>
+
+      <DataTablePagination
+        total={totalRows}
+        page={currentPage}
+        pageSize={pageSize}
+        totalPages={totalPages}
+        onNavigate={(params) => {
+          if (params.page !== undefined) setPage(Number(params.page))
+          if (params.pageSize !== undefined) setPageSize(Number(params.pageSize))
+        }}
+      />
 
       <Dialog open={expensesOpen} onOpenChange={setExpensesOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">

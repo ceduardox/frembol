@@ -29,10 +29,10 @@ export async function getDashboardStats() {
         recentServices,
       ] = await Promise.all([
         db.serviceRecord.count({
-          where: { organizationId, status: { not: 'completed' } },
+          where: { organizationId, isProforma: false, status: { not: 'completed' } },
         }),
         db.serviceRecord.count({
-          where: { organizationId, status: 'pending' },
+          where: { organizationId, isProforma: false, status: 'pending' },
         }),
         db.inventoryPart.count({
           where: { organizationId, isArchived: false },
@@ -53,6 +53,7 @@ export async function getDashboardStats() {
         db.serviceRecord.findMany({
           where: {
             organizationId,
+            isProforma: false,
             status: { in: ['pending', 'in-progress', 'waiting-parts'] },
           },
           include: {
@@ -74,6 +75,7 @@ export async function getDashboardStats() {
         db.serviceRecord.findMany({
           where: {
             organizationId,
+            isProforma: false,
             status: 'completed',
           },
           include: {

@@ -46,6 +46,7 @@ async function getBillingSummary(
         END AS paid
       FROM "public"."service_records" sr
       WHERE sr."organizationId" = ${organizationId}
+      AND sr."isProforma" = false
       ${kindCondition}
     ) sub
   `)
@@ -142,6 +143,7 @@ export async function getBillingHistory(params: {
           FROM "public"."service_records" sr
           LEFT JOIN "public"."vehicles" v ON v.id = sr."vehicleId"
           WHERE sr."organizationId" = ${organizationId}
+          AND sr."isProforma" = false
           ${searchCondition}
           ${completedCondition}
           ${kindCondition}
@@ -225,6 +227,7 @@ export async function getBillingHistory(params: {
           LEFT JOIN "public"."vehicles" v ON v.id = sr."vehicleId"
           LEFT JOIN "public"."customers" c ON c.id = COALESCE(sr."customerId", v."customerId")
           WHERE sr."organizationId" = ${organizationId}
+          AND sr."isProforma" = false
           ${searchCondition}
           ${completedCondition}
           ${kindCondition}

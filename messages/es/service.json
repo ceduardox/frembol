@@ -142,7 +142,9 @@
     },
     "designSaveFailed": "No se pudo cambiar el diseño de la factura",
     "serviceDate": "Fecha de llegada",
-    "showScheduledOnPdf": "Mostrar fecha programada en PDF"
+    "showScheduledOnPdf": "Mostrar fecha programada en PDF",
+    "isProforma": "Pro forma",
+    "proformaBlocked": "Pro forma: no se registran pagos ni se suma en reportes hasta convertirla en orden de trabajo."
   },
   "parts": {
     "title": "Piezas",
