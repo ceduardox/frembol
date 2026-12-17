@@ -76,6 +76,11 @@ export async function getBillingHistory(params: {
   completedOnly?: boolean
   /** vehicle | brakes | wash | parts */
   jobKind?: string
+  /** Inclusive ISO date bounds on the displayed invoice date. */
+  from?: string
+  to?: string
+  /** Only records with at least one payment that has no recipient assigned. */
+  unassigned?: boolean
   sortBy?: string
   sortOrder?: 'asc' | 'desc'
 }) {
@@ -91,12 +96,22 @@ export async function getBillingHistory(params: {
       // values, and the displayed date is COALESCE(invoiceDate, startDateTime,
       // serviceDate) — only SQL can filter and sort by them exactly.
       {
-        const searchCondition = params.search
+        const searchPattern = params.search ? `%${params.search}%` : null
+        const searchCondition = searchPattern
           ? Prisma.sql`AND (
-            sr.title ILIKE ${`%${params.search}%`}
-            OR sr."invoiceNumber" ILIKE ${`%${params.search}%`}
-            OR v.make ILIKE ${`%${params.search}%`}
-            OR v.model ILIKE ${`%${params.search}%`}
+            sr.title ILIKE ${searchPattern}
+            OR sr."invoiceNumber" ILIKE ${searchPattern}
+            OR COALESCE(c.name, '') ILIKE ${searchPattern}
+            OR COALESCE(c.phone, '') ILIKE ${searchPattern}
+            OR COALESCE(c.email, '') ILIKE ${searchPattern}
+            OR COALESCE(c.company, '') ILIKE ${searchPattern}
+            OR COALESCE(c."customerNumber", '') ILIKE ${searchPattern}
+            OR COALESCE(c."taxId", '') ILIKE ${searchPattern}
+            OR v.make ILIKE ${searchPattern}
+            OR v.model ILIKE ${searchPattern}
+            OR COALESCE(v."licensePlate", '') ILIKE ${searchPattern}
+            OR COALESCE(v.vin, '') ILIKE ${searchPattern}
+            OR CAST(v.year AS text) ILIKE ${searchPattern}
           )`
           : Prisma.empty
 
@@ -110,6 +125,21 @@ export async function getBillingHistory(params: {
         } else {
           statusCondition = Prisma.empty
         }
+
+        const isoDate = (value: string | undefined) =>
+          value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined
+        const fromDate = isoDate(params.from)
+        const toDate = isoDate(params.to)
+        const fromCondition = fromDate
+          ? Prisma.sql`AND COALESCE(sr."invoiceDate", sr."startDateTime", sr."serviceDate") >= ${fromDate}::date`
+          : Prisma.empty
+        const toCondition = toDate
+          ? Prisma.sql`AND COALESCE(sr."invoiceDate", sr."startDateTime", sr."serviceDate") < (${toDate}::date + INTERVAL '1 day')`
+          : Prisma.empty
+
+        const unassignedCondition = params.unassigned
+          ? Prisma.sql`AND EXISTS (SELECT 1 FROM "public"."payments" p WHERE p."serviceRecordId" = sr.id AND COALESCE(p."receivedBy", '') = '')`
+          : Prisma.empty
 
         // Finished work only, for a workshop that bills a job once it is done.
         const completedCondition = params.completedOnly
@@ -142,9 +172,13 @@ export async function getBillingHistory(params: {
             sr."viewCount" AS view_count
           FROM "public"."service_records" sr
           LEFT JOIN "public"."vehicles" v ON v.id = sr."vehicleId"
+          LEFT JOIN "public"."customers" c ON c.id = COALESCE(sr."customerId", v."customerId")
           WHERE sr."organizationId" = ${organizationId}
           AND sr."isProforma" = false
           ${searchCondition}
+          ${fromCondition}
+          ${toCondition}
+          ${unassignedCondition}
           ${completedCondition}
           ${kindCondition}
         ) sub
@@ -229,6 +263,9 @@ export async function getBillingHistory(params: {
           WHERE sr."organizationId" = ${organizationId}
           AND sr."isProforma" = false
           ${searchCondition}
+          ${fromCondition}
+          ${toCondition}
+          ${unassignedCondition}
           ${completedCondition}
           ${kindCondition}
         ) sub
@@ -269,7 +306,12 @@ export async function getBillingHistory(params: {
           recordIds.length > 0
             ? db.payment.findMany({
                 where: { serviceRecordId: { in: recordIds } },
-                select: { serviceRecordId: true, receivedBy: true, amount: true },
+                select: {
+                  serviceRecordId: true,
+                  receivedBy: true,
+                  amount: true,
+                  date: true,
+                },
               })
             : Promise.resolve([]),
           db.paymentRecipient.findMany({
@@ -279,6 +321,7 @@ export async function getBillingHistory(params: {
           }),
         ])
         const recipientNames = new Set(configuredRecipients.map((r) => r.name))
+        recipientNames.add('')
         for (const payment of paymentRows) {
           recipientNames.add(payment.receivedBy || '')
         }
@@ -286,11 +329,16 @@ export async function getBillingHistory(params: {
           a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)
         )
         const paymentsByRecord = new Map<string, Record<string, number>>()
+        const lastPaymentByRecord = new Map<string, Date>()
         for (const payment of paymentRows) {
           const key = payment.receivedBy || ''
           const map = paymentsByRecord.get(payment.serviceRecordId) ?? {}
           map[key] = (map[key] ?? 0) + payment.amount
           paymentsByRecord.set(payment.serviceRecordId, map)
+          const current = lastPaymentByRecord.get(payment.serviceRecordId)
+          if (!current || payment.date > current) {
+            lastPaymentByRecord.set(payment.serviceRecordId, payment.date)
+          }
         }
 
         return {
@@ -328,6 +376,7 @@ export async function getBillingHistory(params: {
               sentAt: r.sent_at,
               viewCount: Number(r.view_count ?? 0),
               lastViewedAt: r.last_viewed_at,
+              lastPaymentDate: lastPaymentByRecord.get(r.id) ?? null,
               recipientPayments: paymentsByRecord.get(r.id) ?? {},
             }
           }),
@@ -338,6 +387,81 @@ export async function getBillingHistory(params: {
           summary,
         }
       }
+    },
+    { requiredPermissions: [{ action: PermissionAction.READ, subject: PermissionSubject.BILLING }] }
+  )
+}
+
+export async function getBillingSearchSuggestions(search: string) {
+  return withAuth(
+    async ({ organizationId }) => {
+      const term = search.trim()
+      if (!term) return []
+      const pattern = `%${term}%`
+      const rows = await db.$queryRaw<
+        {
+          id: string
+          invoice_number: string | null
+          title: string | null
+          invoice_date: Date | null
+          start_date_time: Date | null
+          service_date: Date
+          vehicle_id: string | null
+          vehicle_make: string | null
+          vehicle_model: string | null
+          vehicle_year: number | null
+          vehicle_license_plate: string | null
+          customer_name: string | null
+        }[]
+      >(Prisma.sql`
+        SELECT
+          sr.id,
+          sr."invoiceNumber" AS invoice_number,
+          sr.title,
+          sr."invoiceDate" AS invoice_date,
+          sr."startDateTime" AS start_date_time,
+          sr."serviceDate" AS service_date,
+          v.id AS vehicle_id,
+          v.make AS vehicle_make,
+          v.model AS vehicle_model,
+          v.year AS vehicle_year,
+          v."licensePlate" AS vehicle_license_plate,
+          c.name AS customer_name
+        FROM "public"."service_records" sr
+        LEFT JOIN "public"."vehicles" v ON v.id = sr."vehicleId"
+        LEFT JOIN "public"."customers" c ON c.id = COALESCE(sr."customerId", v."customerId")
+        WHERE sr."organizationId" = ${organizationId}
+          AND sr."isProforma" = false
+          AND (
+            sr.title ILIKE ${pattern}
+            OR sr."invoiceNumber" ILIKE ${pattern}
+            OR COALESCE(c.name, '') ILIKE ${pattern}
+            OR COALESCE(c.phone, '') ILIKE ${pattern}
+            OR COALESCE(c.email, '') ILIKE ${pattern}
+            OR COALESCE(c.company, '') ILIKE ${pattern}
+            OR COALESCE(c."customerNumber", '') ILIKE ${pattern}
+            OR COALESCE(c."taxId", '') ILIKE ${pattern}
+            OR v.make ILIKE ${pattern}
+            OR v.model ILIKE ${pattern}
+            OR COALESCE(v."licensePlate", '') ILIKE ${pattern}
+            OR COALESCE(v.vin, '') ILIKE ${pattern}
+            OR CAST(v.year AS text) ILIKE ${pattern}
+          )
+        ORDER BY COALESCE(sr."invoiceDate", sr."startDateTime", sr."serviceDate") DESC
+        LIMIT 8
+      `)
+      return rows.map((row) => ({
+        id: row.id,
+        invoiceNumber: row.invoice_number,
+        title: row.title || '',
+        date: row.invoice_date ?? row.start_date_time ?? row.service_date,
+        vehicleId: row.vehicle_id,
+        customerName: row.customer_name || '',
+        vehicleMake: row.vehicle_make || '',
+        vehicleModel: row.vehicle_model || '',
+        vehicleYear: row.vehicle_year,
+        vehiclePlate: row.vehicle_license_plate || '',
+      }))
     },
     { requiredPermissions: [{ action: PermissionAction.READ, subject: PermissionSubject.BILLING }] }
   )

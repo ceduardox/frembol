@@ -48,6 +48,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 
 import { PartCategoryCombobox } from '@/features/inventory/Components/PartCategoryCombobox'
+import { getInventoryCategories } from '@/features/inventory/Actions/inventoryActions'
 import {
   PartNameSuggestions,
   type PartSuggestion,
@@ -510,12 +511,49 @@ export function PartsEditor({
   const formatCurrency = useFormatCurrency()
   const t = useTranslations('service.parts')
   const modern = useModernWorkOrder()
+  const [knownCategories, setKnownCategories] = useState<string[]>([])
+  useEffect(() => {
+    let active = true
+    getInventoryCategories()
+      .then((result) => {
+        if (!active || !result.success || !result.data) return
+        setKnownCategories(result.data)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
   const categories = useMemo(
     () =>
       [
-        ...new Set(inventoryParts.map((p) => p.category?.trim()).filter(Boolean)),
-      ].sort() as string[],
-    [inventoryParts]
+        ...new Set(
+          [
+            ...inventoryParts.map((p) => p.category?.trim()),
+            ...knownCategories.map((category) => category.trim()),
+          ].filter(Boolean)
+        ),
+      ].sort((a, b) => (a as string).localeCompare(b as string)) as string[],
+    [inventoryParts, knownCategories]
+  )
+  const handleUpdatePart = useCallback(
+    (
+      index: number,
+      field: keyof ServicePartInput,
+      value: string | number | boolean,
+      options?: { commit?: boolean }
+    ) => {
+      if (field === 'category' && typeof value === 'string' && value.trim()) {
+        const category = value.trim()
+        setKnownCategories((prev) =>
+          prev.some((item) => item.toLowerCase() === category.toLowerCase())
+            ? prev
+            : [...prev, category].sort((a, b) => a.localeCompare(b))
+        )
+      }
+      updatePart(index, field, value, options)
+    },
+    [updatePart]
   )
   const [mounted, setMounted] = useState(false)
   useEffect(() => setMounted(true), [])
@@ -652,7 +690,7 @@ export function PartsEditor({
                       categories={categories}
                       part={part}
                       index={i}
-                      updatePart={updatePart}
+                      updatePart={handleUpdatePart}
                       onDelete={() => deletePart(i)}
                       currencyCode={currencyCode}
                       t={t}
@@ -675,7 +713,7 @@ export function PartsEditor({
                   id={keysRef.current[i]}
                   part={part}
                   index={i}
-                  updatePart={updatePart}
+                  updatePart={handleUpdatePart}
                   onDelete={() => deletePart(i)}
                   currencyCode={currencyCode}
                   t={t}
@@ -737,7 +775,7 @@ export function PartsEditor({
         description={t('description')}
         badge={partItems.length || undefined}
         action={actions}
-        actionClassName="w-full @2xl:w-auto"
+        actionClassName="self-center"
         className="@container overflow-visible before:rounded-lg after:rounded-lg border-sky-500/20"
         contentClassName="space-y-2 px-3 sm:px-4"
       >

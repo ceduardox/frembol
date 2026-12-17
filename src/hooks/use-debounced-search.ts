@@ -95,5 +95,5 @@ export function useDebouncedSearch(
     [value]
   )
 
-  return { value, setValue, commitNow }
+  return { value, setValue, commitNow, cancelPending: clearPending }
 }

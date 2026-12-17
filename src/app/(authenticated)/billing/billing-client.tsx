@@ -4,7 +4,14 @@ import { DEFAULT_CURRENCY_CODE } from '@/lib/currencies'
 import { useTableKeyboardNav } from '@/hooks/use-table-keyboard-nav'
 import { interactiveRow } from '@/lib/interactive-row'
 import { useDebouncedSearch } from '@/hooks/use-debounced-search'
-import { useCallback, useTransition } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react'
 import Link from 'next/link'
 import { useRouter, usePathname, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
@@ -12,6 +19,7 @@ import { useFormatDate } from '@/lib/use-format-date'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -19,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Card, CardContent } from '@/components/ui/card'
 import {
   Table,
@@ -40,9 +49,11 @@ import {
   ArrowUp,
   ArrowUpDown,
   CheckCircle2,
+  ChevronsUpDown,
   EyeOff,
   Receipt,
   Plus,
+  Printer,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { deliveryState } from '@/features/billing/Lib/deliveryState'
@@ -50,6 +61,7 @@ import { useFormatCurrency } from '@/components/currency-settings-context'
 import { useRememberedSort } from '@/hooks/use-remembered-sort'
 import { rememberCompletedOnly } from '@/lib/completed-only-preference'
 import { ListEmpty } from '@/components/list-empty'
+import { getBillingSearchSuggestions } from '@/features/billing/Actions/billingActions'
 
 interface BillingRecord {
   id: string
@@ -96,6 +108,19 @@ interface PaginatedBillingData {
   }
 }
 
+interface BillingSuggestion {
+  id: string
+  invoiceNumber: string | null
+  title: string
+  date: Date
+  vehicleId: string | null
+  customerName: string
+  vehicleMake: string
+  vehicleModel: string
+  vehicleYear: number | null
+  vehiclePlate: string
+}
+
 interface BillingClientProps {
   data: PaginatedBillingData
   currencyCode?: string
@@ -105,6 +130,9 @@ interface BillingClientProps {
   kindFilter: string
   /** Only work orders marked completed. */
   completedOnly?: boolean
+  fromFilter?: string
+  toFilter?: string
+  unassignedOnly?: boolean
   sortBy?: string
   sortOrder?: 'asc' | 'desc'
 }
@@ -132,6 +160,9 @@ export default function BillingClient({
   deliveryFilter,
   kindFilter,
   completedOnly = false,
+  fromFilter = '',
+  toFilter = '',
+  unassignedOnly = false,
   sortBy = '',
   sortOrder = 'desc',
 }: BillingClientProps) {
@@ -140,10 +171,19 @@ export default function BillingClient({
   const t = useTranslations('billing')
   const tWorkOrders = useTranslations('workOrders.list')
   const tStatus = useTranslations('service.basicInfo.statusOptions')
+  const tDates = useTranslations('expenses')
   const { formatDate } = useFormatDate()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [isPending, startTransition] = useTransition()
+  const [suggestions, setSuggestions] = useState<BillingSuggestion[]>([])
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false)
+  const [suggestionIndex, setSuggestionIndex] = useState(-1)
+  const suggestionReqRef = useRef(0)
+  const [fromValue, setFromValue] = useState(fromFilter)
+  const [toValue, setToValue] = useState(toFilter)
+  const [selectedRecipients, setSelectedRecipients] = useState<string[]>([])
   const tableNav = useTableKeyboardNav()
   useRememberedSort('billing')
 
@@ -211,6 +251,7 @@ export default function BillingClient({
     value: searchValue,
     setValue: setSearchValue,
     commitNow: handleSearch,
+    cancelPending: cancelPendingSearch,
   } = useDebouncedSearch(search, (term) => {
     startTransition(() => {
       router.push(
@@ -221,6 +262,82 @@ export default function BillingClient({
       )
     })
   })
+
+  useEffect(() => {
+    const term = searchValue.trim()
+    if (!term) {
+      suggestionReqRef.current += 1
+      setSuggestions([])
+      setSuggestionsLoading(false)
+      setSuggestionIndex(-1)
+      return
+    }
+    setSuggestionsLoading(true)
+    const requestId = ++suggestionReqRef.current
+    const timer = setTimeout(() => {
+      getBillingSearchSuggestions(term)
+        .then((result) => {
+          if (suggestionReqRef.current !== requestId) return
+          setSuggestions(result.success && result.data ? result.data : [])
+          setSuggestionIndex(-1)
+        })
+        .catch(() => {
+          if (suggestionReqRef.current !== requestId) return
+          setSuggestions([])
+          setSuggestionIndex(-1)
+        })
+        .finally(() => {
+          if (suggestionReqRef.current !== requestId) return
+          setSuggestionsLoading(false)
+        })
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [searchValue])
+
+  const openSuggestion = (suggestion: BillingSuggestion) => {
+    cancelPendingSearch()
+    setSuggestionsOpen(false)
+    setSuggestionIndex(-1)
+    router.push(
+      suggestion.vehicleId
+        ? `/vehicles/${suggestion.vehicleId}/service/${suggestion.id}`
+        : `/sales/${suggestion.id}`
+    )
+  }
+
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (suggestionsOpen && searchValue.trim()) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault()
+        setSuggestionIndex((current) =>
+          suggestions.length === 0 ? -1 : (current + 1) % suggestions.length
+        )
+        return
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault()
+        setSuggestionIndex((current) =>
+          suggestions.length === 0
+            ? -1
+            : current <= 0
+              ? suggestions.length - 1
+              : current - 1
+        )
+        return
+      }
+      if (event.key === 'Enter' && suggestionIndex >= 0 && suggestions[suggestionIndex]) {
+        event.preventDefault()
+        openSuggestion(suggestions[suggestionIndex])
+        return
+      }
+      if (event.key === 'Escape') {
+        setSuggestionsOpen(false)
+        setSuggestionIndex(-1)
+        return
+      }
+    }
+    tableNav.searchInputProps.onKeyDown(event)
+  }
 
   const handleNavigate = (params: Record<string, string | number | undefined>) => {
     const merged: Record<string, string> = {}
@@ -240,7 +357,63 @@ export default function BillingClient({
     )
   }
 
+  useEffect(() => setFromValue(fromFilter), [fromFilter])
+  useEffect(() => setToValue(toFilter), [toFilter])
+
+  const handleDateChange = (field: 'from' | 'to', value: string) => {
+    const nextFrom = field === 'from' ? value : fromValue
+    const nextTo = field === 'to' ? value : toValue
+    if (field === 'from') setFromValue(value)
+    else setToValue(value)
+    startTransition(() => {
+      router.push(
+        `${pathname}?${createQueryString({
+          from: nextFrom,
+          to: nextTo,
+          page: '1',
+        })}`
+      )
+    })
+  }
+
+  const handleUnassignedToggle = () => {
+    startTransition(() => {
+      router.push(
+        `${pathname}?${createQueryString({
+          unassigned: unassignedOnly ? '' : '1',
+          page: '1',
+        })}`
+      )
+    })
+  }
+
+  const handlePrint = () => {
+    const params = new URLSearchParams()
+    const term = searchValue.trim()
+    if (term) params.set('search', term)
+    if (statusFilter && statusFilter !== 'all') params.set('status', statusFilter)
+    if (deliveryFilter) params.set('delivery', deliveryFilter)
+    if (kindFilter) params.set('kind', kindFilter)
+    if (completedOnly) params.set('completed', '1')
+    if (unassignedOnly) params.set('unassigned', '1')
+    if (fromValue) params.set('from', fromValue)
+    if (toValue) params.set('to', toValue)
+    for (const recipient of selectedRecipients) {
+      params.append('recipientCol', recipient || '__unassigned__')
+    }
+    if (sortBy) params.set('sortBy', sortBy)
+    if (sortOrder) params.set('sortOrder', sortOrder)
+    const query = params.toString()
+    window.open(
+      `/api/protected/reports/billing-pdf${query ? `?${query}` : ''}`,
+      '_blank',
+      'noopener,noreferrer'
+    )
+  }
+
   const fmt = (amount: number) => formatCurrency(amount, currencyCode)
+  const fmtCompact = (amount: number) =>
+    formatCurrency(amount, currencyCode, { hideCurrency: true })
   const workStatusLabel = (value: string) => {
     const key = { pending: 'pending', 'in-progress': 'in_progress', 'waiting-parts': 'waiting_parts', completed: 'completed' }[value]
     return key ? tStatus(key) : value
@@ -253,6 +426,9 @@ export default function BillingClient({
       completed: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
     })[value] ?? ''
   const recipients = data.recipients ?? []
+  const visibleRecipients = recipients.filter((recipient) =>
+    selectedRecipients.includes(recipient)
+  )
   const recipientLabel = (name: string) => (name ? name : t('history.unassigned'))
 
   // Its own axis, kept out of the payment tabs: "unpaid" and "never opened"
@@ -415,10 +591,9 @@ export default function BillingClient({
         </Card>
       </div>
 
-      {/* Status Tabs and Search */}
-      <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* A single scrollable row on phones, so four filters never wrap. */}
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:px-0 sm:pb-0">
+      {/* Filters (row 1) and date range + search (row 2) */}
+      <div className="flex shrink-0 flex-col gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Select value={kindFilter || 'all'} onValueChange={handleKindChange}>
             <SelectTrigger
               className="h-9 w-[170px] shrink-0 sm:h-8"
@@ -482,18 +657,196 @@ export default function BillingClient({
             <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
             {t('history.filterCompleted')}
           </Button>
+          <Button
+            variant={unassignedOnly ? 'default' : 'outline'}
+            size="sm"
+            className="h-9 shrink-0 sm:h-8"
+            onClick={handleUnassignedToggle}
+            disabled={isPending}
+            aria-pressed={unassignedOnly}
+            title={t('history.unassigned')}
+          >
+            {t('history.unassigned')}
+          </Button>
         </div>
 
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <div className="relative flex-1">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">
+                {tDates('from')}
+              </span>
+              <Input
+                type="date"
+                value={fromValue}
+                onChange={(e) => handleDateChange('from', e.target.value)}
+                aria-label={tDates('from')}
+                title={tDates('from')}
+                className="h-9 w-[132px] text-xs sm:h-8"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-medium text-muted-foreground">
+                {tDates('to')}
+              </span>
+              <Input
+                type="date"
+                value={toValue}
+                onChange={(e) => handleDateChange('to', e.target.value)}
+                aria-label={tDates('to')}
+                title={tDates('to')}
+                className="h-9 w-[132px] text-xs sm:h-8"
+              />
+            </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 w-[190px] justify-between px-2.5 text-xs font-normal sm:h-8"
+                >
+                  <span className="truncate">
+                    {selectedRecipients.length === 0
+                      ? t('history.includeRecipients')
+                      : `${t('history.includeRecipients')} (${selectedRecipients.length})`}
+                  </span>
+                  <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-60 p-2" align="start">
+                <p className="px-1 pb-1 text-[11px] font-medium text-muted-foreground">
+                  {t('history.filterRecipient')}
+                </p>
+                <div className="max-h-64 space-y-0.5 overflow-y-auto">
+                  {recipients.map((recipient) => {
+                    const checked = selectedRecipients.includes(recipient)
+                    return (
+                      <label
+                        key={`recipient-option-${recipient || 'none'}`}
+                        className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1.5 text-xs hover:bg-muted/60"
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(value) =>
+                            setSelectedRecipients((current) =>
+                              value === true
+                                ? current.includes(recipient)
+                                  ? current
+                                  : [...current, recipient]
+                                : current.filter((item) => item !== recipient)
+                            )
+                          }
+                        />
+                        <span className="truncate">{recipientLabel(recipient)}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <form
+            onSubmit={(event) => {
+              setSuggestionsOpen(false)
+              handleSearch(event)
+            }}
+            className="flex w-full gap-2 lg:w-auto"
+          >
+            <div className="relative min-w-0 flex-1 lg:w-[300px] lg:flex-none">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t('history.searchPlaceholder')}
               value={searchValue}
-              onChange={(e) => setSearchValue(e.target.value)}
-              className="h-9 w-full pl-9 sm:w-[250px]"
-              {...tableNav.searchInputProps}
+              onChange={(e) => {
+                setSearchValue(e.target.value)
+                setSuggestionsOpen(true)
+              }}
+              onFocus={() => {
+                if (searchValue.trim()) setSuggestionsOpen(true)
+              }}
+              onBlur={() => {
+                setTimeout(() => setSuggestionsOpen(false), 120)
+              }}
+              onKeyDown={handleSearchKeyDown}
+              autoComplete="off"
+              role="combobox"
+              aria-expanded={suggestionsOpen && searchValue.trim().length > 0}
+              aria-autocomplete="list"
+              aria-controls="billing-search-suggestions"
+              className="h-9 w-full pl-9"
             />
+            {suggestionsOpen && searchValue.trim() && (
+              <div
+                id="billing-search-suggestions"
+                role="listbox"
+                className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-lg sm:right-auto sm:w-[380px]"
+              >
+                {suggestionsLoading && suggestions.length === 0 ? (
+                  <div className="flex items-center justify-center py-3">
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  </div>
+                ) : suggestions.length === 0 ? (
+                  <p className="px-3 py-2.5 text-xs text-muted-foreground">
+                    {t('history.noRecords')}
+                  </p>
+                ) : (
+                  suggestions.map((suggestion, index) => {
+                    const vehicle = [
+                      suggestion.vehicleYear,
+                      suggestion.vehicleMake,
+                      suggestion.vehicleModel,
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
+                    const details = [
+                      suggestion.customerName,
+                      vehicle,
+                      suggestion.vehiclePlate,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                    return (
+                      <button
+                        key={suggestion.id}
+                        type="button"
+                        role="option"
+                        aria-selected={index === suggestionIndex}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onMouseEnter={() => setSuggestionIndex(index)}
+                        onClick={() => openSuggestion(suggestion)}
+                        className={cn(
+                          'flex w-full items-center gap-3 px-3 py-2 text-left transition-colors',
+                          index === suggestionIndex ? 'bg-muted' : 'hover:bg-muted/60'
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium">
+                            {suggestion.title || suggestion.invoiceNumber || '\u2014'}
+                          </p>
+                          {details && (
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {details}
+                            </p>
+                          )}
+                        </div>
+                        <div className="shrink-0 text-right">
+                          {suggestion.invoiceNumber && (
+                            <p className="font-mono text-[10px] text-muted-foreground">
+                              {suggestion.invoiceNumber}
+                            </p>
+                          )}
+                          <p className="text-[10px] text-muted-foreground">
+                            {formatDate(new Date(suggestion.date))}
+                          </p>
+                        </div>
+                      </button>
+                    )
+                  })
+                )}
+              </div>
+            )}
           </div>
           <Button
             type="submit"
@@ -512,7 +865,20 @@ export default function BillingClient({
               </>
             )}
           </Button>
-        </form>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handlePrint}
+            aria-label={t('history.print')}
+            title={t('history.print')}
+            className="h-9 w-9 shrink-0 p-0 md:h-8 md:w-auto md:px-3"
+          >
+            <Printer className="h-4 w-4" />
+            <span className="hidden md:inline">{t('history.print')}</span>
+          </Button>
+          </form>
+        </div>
       </div>
 
       {/* Card list (phones + small tablets) - only this scrolls */}
@@ -569,10 +935,13 @@ export default function BillingClient({
         className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-md border md:flex"
         {...tableNav.containerProps}
       >
-        <Table containerClassName="min-h-0 flex-1" className="table-fixed text-[10px]">
+        <Table
+          containerClassName="min-h-0 flex-1 overflow-x-auto"
+          className="table-fixed text-[10px] [&_th]:border-r [&_th]:border-border/50 [&_th]:px-1 [&_th:last-child]:border-r-0 [&_td]:border-r [&_td]:border-border/50 [&_td]:px-1 [&_td:last-child]:border-r-0"
+        >
           <TableHeader sticky>
             <TableRow>
-              <TableHead className="w-[110px]">
+              <TableHead className="w-[78px]">
                 <button
                   type="button"
                   className="flex items-center hover:text-foreground"
@@ -582,7 +951,7 @@ export default function BillingClient({
                   <SortIcon column="invoiceNumber" />
                 </button>
               </TableHead>
-              <TableHead>
+              <TableHead className="w-[14%]">
                 <button
                   type="button"
                   className="flex items-center hover:text-foreground"
@@ -592,7 +961,7 @@ export default function BillingClient({
                   <SortIcon column="title" />
                 </button>
               </TableHead>
-              <TableHead className="w-[16%]">
+              <TableHead className="w-[11%]">
                 <button
                   type="button"
                   className="flex items-center hover:text-foreground"
@@ -602,7 +971,7 @@ export default function BillingClient({
                   <SortIcon column="vehicle" />
                 </button>
               </TableHead>
-              <TableHead className="w-[14%]">
+              <TableHead className="w-[10%]">
                 <button
                   type="button"
                   className="flex items-center hover:text-foreground"
@@ -612,7 +981,7 @@ export default function BillingClient({
                   <SortIcon column="customer" />
                 </button>
               </TableHead>
-              <TableHead className="w-[110px]">
+              <TableHead className="w-[54px] px-1">
                 <button
                   type="button"
                   className="flex items-center hover:text-foreground"
@@ -622,7 +991,7 @@ export default function BillingClient({
                   <SortIcon column="date" />
                 </button>
               </TableHead>
-              <TableHead className="w-[100px]">
+              <TableHead className="w-[54px]">
                 <button
                   type="button"
                   className="ml-auto flex items-center hover:text-foreground"
@@ -632,7 +1001,7 @@ export default function BillingClient({
                   <SortIcon column="total" />
                 </button>
               </TableHead>
-              <TableHead className="w-[110px]">
+              <TableHead className="w-[56px]">
                 <button
                   type="button"
                   className="flex items-center hover:text-foreground"
@@ -642,24 +1011,24 @@ export default function BillingClient({
                   <SortIcon column="delivery" />
                 </button>
               </TableHead>
-              <TableHead className="w-[100px]">{t('history.columnWorkStatus')}</TableHead>
-              <TableHead className="w-[100px] text-right">{t('history.columnPaid')}</TableHead>
-              {recipients.map((recipient) => (
+              <TableHead className="w-[66px]">{t('history.columnWorkStatus')}</TableHead>
+              <TableHead className="w-[52px] text-right">{t('history.columnPaid')}</TableHead>
+              {visibleRecipients.map((recipient) => (
                 <TableHead
                   key={`recipient-${recipient || 'none'}`}
-                  className="w-[100px] text-right"
+                  className="w-[50px] text-right"
                   title={t('history.columnReceivedBy')}
                 >
                   {recipientLabel(recipient)}
                 </TableHead>
               ))}
-              <TableHead className="w-[180px] text-right">{t('history.columnBalance')}</TableHead>
+              <TableHead className="w-[112px] text-right">{t('history.columnBalance')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {data.records.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10 + recipients.length} className="p-0">
+                <TableCell colSpan={10 + visibleRecipients.length} className="p-0">
                   {emptyState(true)}
                 </TableCell>
               </TableRow>
@@ -694,23 +1063,29 @@ export default function BillingClient({
                         '\u2014'
                       )}
                     </TableCell>
-                    <TableCell>{formatDate(new Date(record.serviceDate))}</TableCell>
-                    <TableCell className="text-right">{fmt(record.totalAmount)}</TableCell>
+                    <TableCell className="px-1 text-[8px]">
+                      {formatDate(new Date(record.serviceDate))}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {fmtCompact(record.totalAmount)}
+                    </TableCell>
                     <TableCell>{getDeliveryBadge(record)}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className={cn('text-[9px]', workStatusClass(record.workStatus))}>
                         {workStatusLabel(record.workStatus)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">{fmt(record.totalPaid)}</TableCell>
-                    {recipients.map((recipient) => {
+                    <TableCell className="text-right tabular-nums">
+                      {fmtCompact(record.totalPaid)}
+                    </TableCell>
+                    {visibleRecipients.map((recipient) => {
                       const amount = record.recipientPayments?.[recipient] ?? 0
                       return (
                         <TableCell
                           key={`${record.id}-${recipient || 'none'}`}
                           className="text-right tabular-nums text-muted-foreground"
                         >
-                          {amount > 0 ? fmt(amount) : ''}
+                          {amount > 0 ? fmtCompact(amount) : ''}
                         </TableCell>
                       )
                     })}
@@ -720,7 +1095,7 @@ export default function BillingClient({
                         getBalanceColor(record.status)
                       )}
                     >
-                      {fmt(balance)}
+                      {fmtCompact(balance)}
                       <span className="ml-2 inline-block">{getStatusBadge(record.status)}</span>
                     </TableCell>
                   </TableRow>

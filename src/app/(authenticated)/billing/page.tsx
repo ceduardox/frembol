@@ -30,6 +30,9 @@ export default async function BillingPage({
     delivery?: string
     completed?: string
     kind?: string
+    from?: string
+    to?: string
+    unassigned?: string
     sortBy?: string
     sortOrder?: string
   }>
@@ -38,6 +41,9 @@ export default async function BillingPage({
   const page = Number(params.page) || 1
   const pageSize = Number(params.pageSize) || 20
   const search = params.search || ''
+  const fromFilter = /^\d{4}-\d{2}-\d{2}$/.test(params.from ?? '') ? (params.from as string) : ''
+  const toFilter = /^\d{4}-\d{2}-\d{2}$/.test(params.to ?? '') ? (params.to as string) : ''
+  const unassignedOnly = params.unassigned === '1'
   const statusFilter = params.status || 'all'
   const deliveryFilter = params.delivery === 'unviewed' ? 'unviewed' : ''
   const kindFilter = ['vehicle', 'brakes', 'wash', 'parts'].includes(params.kind ?? '')
@@ -65,6 +71,9 @@ export default async function BillingPage({
       delivery: deliveryFilter,
       completedOnly,
       jobKind: kindFilter || undefined,
+      from: fromFilter || undefined,
+      to: toFilter || undefined,
+      unassigned: unassignedOnly,
       sortBy,
       sortOrder,
     }),
@@ -97,6 +106,9 @@ export default async function BillingPage({
           deliveryFilter={deliveryFilter}
           kindFilter={kindFilter}
           completedOnly={completedOnly}
+          fromFilter={fromFilter}
+          toFilter={toFilter}
+          unassignedOnly={unassignedOnly}
           sortBy={sortBy}
           sortOrder={sortOrder}
         />

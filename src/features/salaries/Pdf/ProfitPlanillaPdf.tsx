@@ -102,20 +102,20 @@ export interface ProfitPlanillaPdfProps {
 
 const widths = {
   date: 28,
-  customer: 36,
-  detail: 140,
+  customer: 120,
+  detail: 150,
   pu: 30,
   materials: 130,
   pm: 30,
   utility: 30,
-  expenses: 110,
+  expenses: 115,
   expenseAmount: 38,
   spentBy: 52,
   order: 44,
   amount: 34,
   paid: 30,
   credit: 32,
-  status: 36,
+  status: 68,
 } as const
 
 type BaseColumnKey =
@@ -170,7 +170,7 @@ const TOTAL_COLUMN_KEYS = new Set<BaseColumnKey>([
 ])
 
 const PAGE_CONTENT_WIDTH = 964
-const RECIPIENT_COL_WIDTH = 60
+const RECIPIENT_COL_WIDTH = 52
 
 /** Rows per page, deliberately low so a row with wrapped text still fits. */
 const ROWS_PER_PAGE = 11

@@ -76,7 +76,7 @@ export async function GET(request: Request) {
   const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
   const logoFile = await loadPrintLogo(logoPath)
   const cacheKey = pdfCacheKey({
-    renderer: 'planilla-v13',
+    renderer: 'planilla-v16',
     organizationId: ctx.organizationId,
     from,
     to,

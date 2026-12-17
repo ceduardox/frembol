@@ -381,13 +381,28 @@ export async function adjustInventoryStock(input: unknown) {
 export async function getInventoryCategories() {
   return withAuth(
     async ({ userId, organizationId }) => {
-      const results = await db.inventoryPart.findMany({
-        where: { organizationId, category: { not: null }, isArchived: false },
-        select: { category: true },
-        distinct: ['category'],
-        orderBy: { category: 'asc' },
-      })
-      return results.map((r) => r.category).filter(Boolean) as string[]
+      const [inventoryResults, serviceResults] = await Promise.all([
+        db.inventoryPart.findMany({
+          where: { organizationId, category: { not: null }, isArchived: false },
+          select: { category: true },
+          distinct: ['category'],
+          orderBy: { category: 'asc' },
+        }),
+        db.servicePart.findMany({
+          where: {
+            serviceRecord: { organizationId },
+            category: { not: null },
+          },
+          select: { category: true },
+          distinct: ['category'],
+        }),
+      ])
+      const names = new Set<string>()
+      for (const row of [...inventoryResults, ...serviceResults]) {
+        const category = row.category?.trim()
+        if (category) names.add(category)
+      }
+      return [...names].sort((a, b) => a.localeCompare(b))
     },
     {
       requiredPermissions: [
