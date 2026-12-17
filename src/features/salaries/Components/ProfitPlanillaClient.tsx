@@ -61,6 +61,7 @@ type PeriodExpense = {
   amount: number
   date: string
   paymentMethod: string | null
+  spentBy: string | null
   receiptUrl: string | null
 }
 
@@ -74,6 +75,7 @@ type BaseColumnKey =
   | 'utility'
   | 'expenses'
   | 'expenseAmount'
+  | 'spentBy'
   | 'orderNumber'
   | 'amount'
   | 'paid'
@@ -132,7 +134,7 @@ export function ProfitPlanillaClient({
   const [configuredRecipients, setConfiguredRecipients] = useState<string[]>([])
   const [periodExpenses, setPeriodExpenses] = useState<PeriodExpense[]>([])
   const [periodExpensesTotal, setPeriodExpensesTotal] = useState(0)
-  const [expensesOpen, setExpensesOpen] = useState(false)
+  const [expenseDialog, setExpenseDialog] = useState<'materials' | 'operating' | null>(null)
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -143,6 +145,7 @@ export function ProfitPlanillaClient({
         'expense:category',
         'expense:description',
         'expense:method',
+        'expense:spentBy',
         'expense:amount',
       ])
   )
@@ -257,6 +260,7 @@ export function ProfitPlanillaClient({
         date: expense.date.slice(0, 10),
         category: expenseCategoryLabel(expense.category),
         description: expense.description ?? '',
+        spentBy: expense.spentBy ?? '',
         amount: expense.amount,
       })),
     })
@@ -299,6 +303,7 @@ export function ProfitPlanillaClient({
     { key: 'pm', label: t('planillaPm'), weight: 5, align: 'right' },
     { key: 'expenses', label: t('expensesColumn'), weight: 18 },
     { key: 'expenseAmount', label: t('expenseAmountColumn'), weight: 6, align: 'right' },
+    { key: 'spentBy', label: t('spentBy'), weight: 10 },
     { key: 'orderNumber', label: t('orderNumber'), weight: 8, align: 'center' },
     { key: 'amount', label: t('workAmount'), weight: 6, align: 'right' },
     { key: 'utility', label: t('utility'), weight: 5, align: 'right' },
@@ -317,6 +322,7 @@ export function ProfitPlanillaClient({
     { key: 'expense:category', label: te('category'), weight: 1 },
     { key: 'expense:description', label: te('descriptionLabel'), weight: 1 },
     { key: 'expense:method', label: te('paymentMethod'), weight: 1 },
+    { key: 'expense:spentBy', label: te('spentBy'), weight: 1 },
     { key: 'expense:amount', label: te('amount'), weight: 1 },
   ]
   const allColumns = [...baseColumns, ...recipientColumns]
@@ -538,17 +544,24 @@ export function ProfitPlanillaClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <SummaryMetric
           label={t('utility')}
           value={model.totals.utility}
           tone={model.totals.utility.trim().startsWith('-') ? 'rose' : 'emerald'}
         />
         <SummaryMetric
-          label={t('expenses')}
-          value={model.totals.expenses}
+          label={t('materialsExpenses')}
+          value={model.totals.materialsCost}
           tone="rose"
-          onClick={() => setExpensesOpen(true)}
+          onClick={() => setExpenseDialog('materials')}
+          action={t('viewDetail')}
+        />
+        <SummaryMetric
+          label={t('operatingExpenses')}
+          value={model.totals.routeExpenses}
+          tone="rose"
+          onClick={() => setExpenseDialog('operating')}
           action={t('viewDetail')}
         />
         <SummaryMetric label={t('workAmount')} value={model.totals.amount} />
@@ -853,13 +866,20 @@ export function ProfitPlanillaClient({
         }}
       />
 
-      <Dialog open={expensesOpen} onOpenChange={setExpensesOpen}>
+      <Dialog
+        open={expenseDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setExpenseDialog(null)
+        }}
+      >
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{t('expenses')}</DialogTitle>
+            <DialogTitle>
+              {expenseDialog === 'materials' ? t('materialsExpenses') : t('operatingExpenses')}
+            </DialogTitle>
             <DialogDescription>{t('expenseDetailDescription')}</DialogDescription>
           </DialogHeader>
-          {periodExpenses.length === 0 && materialExpenses.length === 0 ? (
+          {(expenseDialog === 'materials' ? materialExpenses.length : periodExpenses.length) === 0 ? (
             <p className="text-muted-foreground py-8 text-center text-sm">{te('empty')}</p>
           ) : (
             <div className="overflow-hidden rounded-lg border">
@@ -870,11 +890,12 @@ export function ProfitPlanillaClient({
                     <th className="px-3 py-2 text-left font-medium">{te('category')}</th>
                     <th className="px-3 py-2 text-left font-medium">{te('descriptionLabel')}</th>
                     <th className="px-3 py-2 text-left font-medium">{te('paymentMethod')}</th>
+                    <th className="px-3 py-2 text-left font-medium">{te('spentBy')}</th>
                     <th className="px-3 py-2 text-right font-medium">{te('amount')}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {materialExpenses.map((expense) => (
+                  {expenseDialog === 'materials' && materialExpenses.map((expense) => (
                     <tr key={expense.id} className="border-t">
                       <td className="px-3 py-2 whitespace-nowrap">
                         {dateLabel(expense.date.slice(0, 10))}
@@ -882,12 +903,13 @@ export function ProfitPlanillaClient({
                       <td className="px-3 py-2">{expense.category}</td>
                       <td className="text-muted-foreground px-3 py-2">{expense.description}</td>
                       <td className="text-muted-foreground px-3 py-2">-</td>
+                      <td className="text-muted-foreground px-3 py-2">-</td>
                       <td className="px-3 py-2 text-right font-semibold tabular-nums">
                         {money(expense.amount)}
                       </td>
                     </tr>
                   ))}
-                  {periodExpenses.map((expense) => (
+                  {expenseDialog === 'operating' && periodExpenses.map((expense) => (
                     <tr key={expense.id} className="border-t">
                       <td className="px-3 py-2 whitespace-nowrap">
                         {dateLabel(expense.date.slice(0, 10))}
@@ -899,6 +921,7 @@ export function ProfitPlanillaClient({
                       <td className="text-muted-foreground px-3 py-2">
                         {expense.paymentMethod ? expenseMethodLabel(expense.paymentMethod) : '-'}
                       </td>
+                      <td className="text-muted-foreground px-3 py-2">{expense.spentBy || '-'}</td>
                       <td className="px-3 py-2 text-right font-semibold tabular-nums">
                         {money(expense.amount)}
                       </td>
@@ -909,9 +932,15 @@ export function ProfitPlanillaClient({
             </div>
           )}
           <DialogFooter className="items-center justify-between sm:justify-between">
-            <span className="text-sm font-medium">{t('expenses')}</span>
-            <span className="font-semibold tabular-nums">{model.totals.expenses}</span>
-            <Button variant="outline" onClick={() => setExpensesOpen(false)}>
+            <span className="text-sm font-medium">
+              {expenseDialog === 'materials' ? t('materialsExpenses') : t('operatingExpenses')}
+            </span>
+            <span className="font-semibold tabular-nums">
+              {expenseDialog === 'materials'
+                ? model.totals.materialsCost
+                : model.totals.routeExpenses}
+            </span>
+            <Button variant="outline" onClick={() => setExpenseDialog(null)}>
               {t('cancel')}
             </Button>
           </DialogFooter>
@@ -1016,6 +1045,7 @@ function PlanillaCell({
         (column.key === 'detail' ||
           column.key === 'materials' ||
           column.key === 'expenses' ||
+          column.key === 'spentBy' ||
           column.key === 'expenseAmount') &&
           'whitespace-pre-line',
         column.key === 'status' && 'whitespace-nowrap',

@@ -76,7 +76,7 @@ export async function GET(request: Request) {
   const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
   const logoFile = await loadPrintLogo(logoPath)
   const cacheKey = pdfCacheKey({
-    renderer: 'planilla-v8',
+    renderer: 'planilla-v13',
     organizationId: ctx.organizationId,
     from,
     to,
@@ -130,6 +130,7 @@ export async function GET(request: Request) {
             ? tExpenses(`categories.${expense.category}`)
             : expense.category,
           description: expense.description || '-',
+          spentBy: expense.spentBy || '-',
           method: expense.paymentMethod
             ? (['cash', 'transfer', 'card', 'qr', 'other'] as readonly string[]).includes(
                 expense.paymentMethod
@@ -149,6 +150,7 @@ export async function GET(request: Request) {
           ? tExpenses(`categories.${expense.category}`)
           : expense.category,
         description: expense.description ?? '',
+        spentBy: expense.spentBy ?? '',
         amount: expense.amount,
       }))
     : []
@@ -206,9 +208,11 @@ export async function GET(request: Request) {
       netUtility: t('netUtility'),
       expensesColumn: t('expensesColumn'),
       expenseAmountColumn: t('expenseAmountColumn'),
+      spentBy: t('spentBy'),
       expenseCategory: tExpenses('category'),
       expenseDescription: tExpenses('descriptionLabel'),
       expenseMethod: tExpenses('paymentMethod'),
+      expenseSpentBy: tExpenses('spentBy'),
       expenseAmount: tExpenses('amount'),
     },
   })

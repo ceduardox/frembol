@@ -307,9 +307,12 @@
     "expensesColumn": "Expenses",
     "expenseAmountColumn": "Expense amount",
     "dayExpenses": "Day expenses",
+    "spentBy": "Spent by",
     "filterToday": "Today",
     "filterYesterday": "Yesterday",
     "filterWeek": "This week",
-    "filterMonth": "This month"
+    "filterMonth": "This month",
+    "materialsExpenses": "Material expenses",
+    "operatingExpenses": "Operating expenses"
   }
 }

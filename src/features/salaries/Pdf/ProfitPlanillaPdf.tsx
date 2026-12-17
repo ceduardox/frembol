@@ -1,4 +1,4 @@
-﻿import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
 
 export type PlanillaStatusTone = 'pending' | 'partial' | 'paid'
 
@@ -20,6 +20,8 @@ export interface ProfitPlanillaRow {
   expenses: string
   expenseItems?: { label: string; amount: string }[]
   expenseAmount: string
+  /** Who spent the day's business expenses (one row per day). */
+  spentBy: string
   /** Marks the day subtotal row listing that day's business expenses. */
   isDayExpenses?: boolean
   /** One value per recipient, in the same order as `recipients`. */
@@ -38,6 +40,7 @@ export interface ProfitPlanillaExpense {
   category: string
   description: string
   method: string
+  spentBy: string
   amount: string
 }
 
@@ -88,9 +91,11 @@ export interface ProfitPlanillaPdfProps {
     netUtility: string
     expensesColumn: string
     expenseAmountColumn: string
+    spentBy: string
     expenseCategory: string
     expenseDescription: string
     expenseMethod: string
+    expenseSpentBy: string
     expenseAmount: string
   }
 }
@@ -98,13 +103,14 @@ export interface ProfitPlanillaPdfProps {
 const widths = {
   date: 28,
   customer: 36,
-  detail: 64,
+  detail: 140,
   pu: 30,
-  materials: 84,
+  materials: 130,
   pm: 30,
   utility: 30,
-  expenses: 58,
+  expenses: 110,
   expenseAmount: 38,
+  spentBy: 52,
   order: 44,
   amount: 34,
   paid: 30,
@@ -122,6 +128,7 @@ type BaseColumnKey =
   | 'utility'
   | 'expenses'
   | 'expenseAmount'
+  | 'spentBy'
   | 'orderNumber'
   | 'amount'
   | 'paid'
@@ -144,6 +151,7 @@ const baseColumnDefs: BaseColumnDef[] = [
   { key: 'pm', labelKey: 'pm', width: widths.pm, align: 'right' },
   { key: 'expenses', labelKey: 'expensesColumn', width: widths.expenses },
   { key: 'expenseAmount', labelKey: 'expenseAmountColumn', width: widths.expenseAmount, align: 'right' },
+  { key: 'spentBy', labelKey: 'spentBy', width: widths.spentBy },
   { key: 'orderNumber', labelKey: 'orderNumber', width: widths.order, align: 'center' },
   { key: 'amount', labelKey: 'amount', width: widths.amount, align: 'right' },
   { key: 'utility', labelKey: 'utility', width: widths.utility, align: 'right' },
@@ -161,7 +169,8 @@ const TOTAL_COLUMN_KEYS = new Set<BaseColumnKey>([
   'credit',
 ])
 
-const PAGE_CONTENT_WIDTH = 748
+const PAGE_CONTENT_WIDTH = 964
+const RECIPIENT_COL_WIDTH = 60
 
 /** Rows per page, deliberately low so a row with wrapped text still fits. */
 const ROWS_PER_PAGE = 11
@@ -438,7 +447,13 @@ function TableHeader({
           </Text>
         ))}
         {recipients.length > 0 && (
-          <View style={[styles.headCell, styles.headGroup, { flex: 1, borderRightWidth: 0 }]}>
+          <View
+            style={[
+              styles.headCell,
+              styles.headGroup,
+              { width: recipients.length * RECIPIENT_COL_WIDTH, borderRightWidth: 0 },
+            ]}
+          >
             <Text style={styles.center}>{labels.cash}</Text>
           </View>
         )}
@@ -457,7 +472,7 @@ function TableHeader({
               style={[
                 styles.headCell,
                 styles.center,
-                { flex: 1 },
+                { width: RECIPIENT_COL_WIDTH },
                 index === recipients.length - 1 ? styles.headLast : {},
               ]}
             >
@@ -499,6 +514,12 @@ export function ProfitPlanillaPdf({
     },
     { key: 'expense:method', labelKey: 'expenseMethod', width: 92, value: (e) => e.method || '-' },
     {
+      key: 'expense:spentBy',
+      labelKey: 'expenseSpentBy',
+      width: 100,
+      value: (e) => e.spentBy || '-',
+    },
+    {
       key: 'expense:amount',
       labelKey: 'expenseAmount',
       width: 82,
@@ -513,7 +534,9 @@ export function ProfitPlanillaPdf({
     .filter((recipient) => !hidden.has(`recipient:${recipient.index}`))
   const baseWidth = visibleBase.reduce((sum, column) => sum + column.width, 0)
   const baseScale =
-    visibleRecipients.length === 0 && baseWidth > 0 ? PAGE_CONTENT_WIDTH / baseWidth : 1
+    baseWidth > 0
+      ? Math.max(0.5, (PAGE_CONTENT_WIDTH - visibleRecipients.length * RECIPIENT_COL_WIDTH) / baseWidth)
+      : 1
   const columns = visibleBase.map((column) => ({
     ...column,
     width: column.width * baseScale,
@@ -554,7 +577,7 @@ export function ProfitPlanillaPdf({
         return (
           <Page
             key={`planilla-page-${pageIndex}`}
-            size="LETTER"
+            size="LEGAL"
             orientation="landscape"
             style={styles.page}
           >
@@ -617,6 +640,7 @@ export function ProfitPlanillaPdf({
                       <Cell
                         key={`${row.orderNumber}-payment-${recipient.index}`}
                         text={row.payments[recipient.index] || ''}
+                        width={RECIPIENT_COL_WIDTH}
                         align="right"
                         last={recipientIndex === visibleRecipients.length - 1}
                       />
@@ -667,7 +691,7 @@ export function ProfitPlanillaPdf({
                     style={[
                       styles.totalCell,
                       styles.right,
-                      { flex: 1 },
+                      { width: RECIPIENT_COL_WIDTH },
                       index === visibleRecipients.length - 1 ? styles.cellLast : {},
                     ]}
                   >
@@ -703,7 +727,7 @@ export function ProfitPlanillaPdf({
         )
       })}
       {expenses.length > 0 && visibleExpenseColumns.length > 0 && (
-        <Page size="LETTER" orientation="landscape" style={styles.page}>
+        <Page size="LEGAL" orientation="landscape" style={styles.page}>
           <View style={styles.header}>
             <View style={styles.logo}>
               {logoDataUri ? (

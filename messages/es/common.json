@@ -307,9 +307,12 @@
     "expensesColumn": "Gastos",
     "expenseAmountColumn": "Monto gasto",
     "dayExpenses": "Gastos del día",
+    "spentBy": "Quién gastó",
     "filterToday": "Hoy",
     "filterYesterday": "Ayer",
     "filterWeek": "Esta semana",
-    "filterMonth": "Este mes"
+    "filterMonth": "Este mes",
+    "materialsExpenses": "Gastos en materiales",
+    "operatingExpenses": "Gastos operativos"
   }
 }

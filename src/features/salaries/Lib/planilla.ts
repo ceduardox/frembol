@@ -10,6 +10,7 @@ export interface PlanillaExpense {
   date: string
   category: string
   description: string
+  spentBy?: string
   amount: number
 }
 
@@ -35,6 +36,7 @@ export interface PlanillaTotals {
   credit: string
   payments: string[]
   expenses: string
+  materialsCost: string
   routeExpenses: string
   netUtility: string
 }
@@ -144,6 +146,7 @@ export function buildPlanillaModel(
       expenses: '',
       expenseItems: undefined,
       expenseAmount: '',
+      spentBy: '',
       payments: recipients.map((recipient) => {
         const value = paymentMap.get(recipient) ?? 0
         return value > 0 ? options.money(value) : ''
@@ -183,22 +186,23 @@ export function buildPlanillaModel(
       }
       byDay.set(date, day)
     }
-    const detail = dayExpenses
-      .map((expense, index) => {
-        const category = expense.category?.trim() || options.unassignedLabel
-        const description = expense.description ? ` · ${expense.description}` : ''
-        return `${index + 1}. ${category}${description} — ${options.money(expense.amount)}`
-      })
-      .join('\n')
-    const dayExpenseTotal = dayExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-    const expenseItems = dayExpenses.map((expense, index) => {
+    const expenseLabel = (expense: PlanillaExpense) => {
       const category = expense.category?.trim() || options.unassignedLabel
       const description = expense.description ? ` · ${expense.description}` : ''
-      return {
-        label: `${index + 1}. ${category}${description}`,
-        amount: options.money(expense.amount),
-      }
-    })
+      const spentBy = expense.spentBy?.trim() ? ` · ${expense.spentBy.trim()}` : ''
+      return `${category}${description}${spentBy}`
+    }
+    const detail = dayExpenses
+      .map(
+        (expense, index) =>
+          `${index + 1}. ${expenseLabel(expense)} — ${options.money(expense.amount)}`
+      )
+      .join('\n')
+    const dayExpenseTotal = dayExpenses.reduce((sum, expense) => sum + expense.amount, 0)
+    const expenseItems = dayExpenses.map((expense, index) => ({
+      label: `${index + 1}. ${expenseLabel(expense)}`,
+      amount: options.money(expense.amount),
+    }))
     // The day's business expenses get their own row under the day's jobs, so
     // they are never mingled with a customer's material costs or utility. The
     // Monto trabajo column shows the day's total charged work on this row.
@@ -228,6 +232,13 @@ export function buildPlanillaModel(
       expenses: detail,
       expenseItems,
       expenseAmount: options.money(dayExpenseTotal),
+      spentBy: [
+        ...new Set(
+          dayExpenses
+            .map((expense) => expense.spentBy?.trim())
+            .filter((name): name is string => Boolean(name))
+        ),
+      ].join(', '),
       isDayExpenses: true,
       payments: recipients.map(() => ''),
     }
@@ -256,6 +267,7 @@ export function buildPlanillaModel(
       credit: options.money(totalCredit),
       payments: totalPayments.map((value) => (value > 0 ? options.money(value) : '')),
       expenses: options.money(totalGastos),
+      materialsCost: options.money(totalGastos - totalRouteExpenses),
       routeExpenses: options.money(totalRouteExpenses),
       netUtility: options.money(totalUtility),
     },
