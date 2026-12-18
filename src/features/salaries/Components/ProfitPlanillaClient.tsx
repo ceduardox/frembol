@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import {
   Columns3,
@@ -151,6 +151,10 @@ export function ProfitPlanillaClient({
   )
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [sheetSize, setSheetSize] = useState<'letter' | 'legal'>('legal')
+  const [textSize, setTextSize] = useState<
+    'xs' | 'small' | 'normal' | 'large' | 'xl'
+  >('normal')
 
   useEffect(() => {
     setPage(1)
@@ -327,9 +331,15 @@ export function ProfitPlanillaClient({
   ]
   const allColumns = [...baseColumns, ...recipientColumns]
   const visibleColumns = allColumns.filter((column) => !hiddenColumns.has(column.key))
-  const totalWeight = visibleColumns.reduce((sum, column) => sum + column.weight, 0)
   const visibleRecipients = recipientsFor(model.recipients, hiddenColumns)
   const hasRecipients = visibleRecipients.length > 0
+  const renderColumns: Column[] = hasRecipients
+    ? [
+        ...visibleColumns.filter((column) => !column.key.startsWith('recipient:')),
+        { key: 'recipients', label: t('receivedBy'), weight: 9, align: 'right' },
+      ]
+    : visibleColumns
+  const totalWeight = renderColumns.reduce((sum, column) => sum + column.weight, 0)
   const hasAnyCredit = model.days.some((day) => day.rows.some((row) => Boolean(row.credit)))
   const hasAnyPaid = model.days.some((day) => day.rows.some((row) => Boolean(row.paid)))
   const totalRows = useMemo(
@@ -362,9 +372,35 @@ export function ProfitPlanillaClient({
   }, [model.days, currentPage, pageSize])
   const exportQuery = `?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}`
   const hiddenParam = [...hiddenColumns].sort().join(',')
-  const pdfQuery = hiddenParam
-    ? `${exportQuery}&hidden=${encodeURIComponent(hiddenParam)}`
-    : exportQuery
+  const pdfParams = new URLSearchParams({
+    from: startDate,
+    to: endDate,
+    pageSize: sheetSize,
+    textSize,
+  })
+  if (hiddenParam) pdfParams.set('hidden', hiddenParam)
+  const pdfQuery = `?${pdfParams.toString()}`
+  const tableCellPx =
+    textSize === 'xs'
+      ? 9
+      : textSize === 'small'
+        ? 10
+        : textSize === 'large'
+          ? 12.5
+          : textSize === 'xl'
+            ? 14
+            : 11
+  const tableHeadPx =
+    textSize === 'xs'
+      ? 8
+      : textSize === 'small'
+        ? 9
+        : textSize === 'large'
+          ? 11.5
+          : textSize === 'xl'
+            ? 13
+            : 10
+  const tableStatusPx = Math.max(7, tableCellPx - 2)
 
   const toggleColumn = (key: string, visible: boolean) => {
     setHiddenColumns((current) => {
@@ -474,6 +510,41 @@ export function ProfitPlanillaClient({
               <SelectItem value="paid">{t('paidStatus')}</SelectItem>
             </SelectContent>
           </Select>
+          <div className="flex items-center gap-1.5">
+            <span className="text-muted-foreground text-xs font-medium">{t('sheetSize')}</span>
+            <Select
+              value={sheetSize}
+              onValueChange={(value) => setSheetSize(value as 'letter' | 'legal')}
+            >
+              <SelectTrigger className="h-9 w-[105px]" aria-label={t('sheetSize')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="letter">{t('sheetLetter')}</SelectItem>
+                <SelectItem value="legal">{t('sheetLegal')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-muted-foreground text-xs font-medium">{t('textSize')}</span>
+            <Select
+              value={textSize}
+              onValueChange={(value) =>
+                setTextSize(value as 'xs' | 'small' | 'normal' | 'large' | 'xl')
+              }
+            >
+              <SelectTrigger className="h-9 w-[130px]" aria-label={t('textSize')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="xs">{t('textXSmall')}</SelectItem>
+                <SelectItem value="small">{t('textSmall')}</SelectItem>
+                <SelectItem value="normal">{t('textNormal')}</SelectItem>
+                <SelectItem value="large">{t('textLarge')}</SelectItem>
+                <SelectItem value="xl">{t('textXLarge')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" size="sm" className="h-9 gap-1.5">
@@ -575,69 +646,62 @@ export function ProfitPlanillaClient({
           <div className="text-muted-foreground p-10 text-center text-sm">{t('planillaEmpty')}</div>
         ) : (
           <>
-          <div className="hidden overflow-x-auto md:block">
+          <div
+            className="hidden overflow-x-auto md:block [&_[data-status-cell]]:text-[length:var(--planilla-status-font)] [&_[data-status-cell]_*]:text-[length:var(--planilla-status-font)] [&_td]:text-[length:var(--planilla-table-font)] [&_td_span]:text-[length:var(--planilla-table-font)] [&_th]:text-[length:var(--planilla-head-font)]"
+            style={
+              {
+                '--planilla-head-font': `${tableHeadPx}px`,
+                '--planilla-table-font': `${tableCellPx}px`,
+                '--planilla-status-font': `${tableStatusPx}px`,
+              } as CSSProperties
+            }
+          >
             <table className="w-full table-fixed border-collapse text-[11px]">
               <colgroup>
-                {visibleColumns.map((column) => (
+                {renderColumns.map((column) => (
                   <col key={column.key} style={{ width: `${totalWeight > 0 ? (column.weight / totalWeight) * 100 : 0}%` }} />
                 ))}
               </colgroup>
               <thead>
                 <tr className="bg-muted/50">
-                  {visibleColumns
-                    .filter((column) => !column.key.startsWith('recipient:'))
-                    .map((column) => (
-                      <th
-                        key={column.key}
-                        rowSpan={hasRecipients ? 2 : 1}
-                        className="border-border/80 border px-1.5 py-1.5 text-center text-[10px] leading-tight font-semibold"
-                      >
-                        {column.label}
-                      </th>
-                    ))}
-                  {hasRecipients && (
+                  {renderColumns.map((column) => (
                     <th
-                      colSpan={visibleRecipients.length}
-                      className="border-border/80 border bg-sky-500/10 px-2 py-1.5 text-center text-[10px] font-semibold text-sky-700 dark:text-sky-300"
+                      key={column.key}
+                      className="border-border/80 border px-1.5 py-1.5 text-center text-[10px] leading-tight font-semibold"
                     >
-                      {t('cash')}
+                      {column.key === 'recipients' ? (
+                        <>
+                          <span className="block">{column.label}</span>
+                          <span className="text-muted-foreground block text-[8px] font-normal">
+                            {t('receivedByDetail')}
+                          </span>
+                        </>
+                      ) : (
+                        column.label
+                      )}
                     </th>
-                  )}
+                  ))}
                 </tr>
-                {hasRecipients && (
-                  <tr className="bg-muted/50">
-                    {visibleRecipients.map((recipient) => (
-                      <th
-                        key={`recipient-head-${recipient.name}`}
-                        className="border-border/80 border bg-sky-500/5 px-1.5 py-1.5 text-center text-[10px] leading-tight font-medium text-sky-700 dark:text-sky-300"
-                      >
-                        {recipient.name}
-                      </th>
-                    ))}
-                  </tr>
-                )}
               </thead>
               <tbody>
                 {pagedDays.map((day) => (
                   <DayRows
                     key={`${day.dateLabel}-${day.dayLabel}-${currentPage}`}
                     day={day}
-                    visibleColumns={visibleColumns}
+                    visibleColumns={renderColumns}
+                    visibleRecipients={visibleRecipients}
                   />
                 ))}
               </tbody>
               <tfoot>
                 <tr className="bg-muted/70 border-t-2">
-                  {visibleColumns.map((column, index) => {
-                    if (column.key.startsWith('recipient:')) {
-                      const recipientIndex = Number(column.key.split(':')[1])
+                  {renderColumns.map((column, index) => {
+                    if (column.key === 'recipients') {
                       return (
                         <td
                           key={column.key}
-                          className="border-border/80 border px-2 py-2 text-right font-semibold tabular-nums"
-                        >
-                          {model.totals.payments[recipientIndex] || ''}
-                        </td>
+                          className="border-border/80 border px-2 py-2"
+                        />
                       )
                     }
                     if (column.key === 'pm') {
@@ -959,9 +1023,11 @@ function recipientsFor(recipients: string[], hidden: Set<string>) {
 function DayRows({
   day,
   visibleColumns,
+  visibleRecipients = [],
 }: {
   day: ProfitPlanillaDay
   visibleColumns: Column[]
+  visibleRecipients?: { name: string; key: string }[]
 }) {
   return (
     <>
@@ -986,6 +1052,7 @@ function DayRows({
               key={column.key}
               column={column}
               row={row}
+              visibleRecipients={visibleRecipients}
             />
           ))}
         </tr>
@@ -997,10 +1064,41 @@ function DayRows({
 function PlanillaCell({
   column,
   row,
+  visibleRecipients = [],
 }: {
   column: Column
   row: ProfitPlanillaRow
+  visibleRecipients?: { name: string; key: string }[]
 }) {
+  if (column.key === 'recipients') {
+    const entries = visibleRecipients
+      .map((recipient) => ({
+        name: recipient.name,
+        value: row.payments[Number(recipient.key.split(':')[1])] || '',
+      }))
+      .filter((entry) => entry.value)
+    return (
+      <td className="border-border/80 border px-2 py-1.5">
+        {entries.length === 0 ? (
+          <span className="text-muted-foreground block text-center">—</span>
+        ) : (
+          <div className="space-y-0.5">
+            {entries.map((entry) => (
+              <div
+                key={entry.name}
+                className="flex items-baseline justify-between gap-2"
+              >
+                <span className="text-muted-foreground min-w-0 truncate">
+                  {entry.name}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums">{entry.value}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </td>
+    )
+  }
   if (column.key.startsWith('recipient:')) {
     const index = Number(column.key.split(':')[1])
     return (
@@ -1035,6 +1133,7 @@ function PlanillaCell({
 
   return (
     <td
+      data-status-cell={column.key === 'status' ? 'true' : undefined}
       className={cn(
         'border-border/80 border px-2 py-1.5',
         column.align === 'right' && 'text-right tabular-nums',

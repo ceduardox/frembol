@@ -49,6 +49,8 @@ export interface ProfitPlanillaPdfProps {
   rangeLabel: string
   generatedLabel: string
   logoDataUri?: string
+  pageSize?: 'letter' | 'legal'
+  textScale?: number
   days: ProfitPlanillaDay[]
   recipients: string[]
   hiddenColumns?: string[]
@@ -80,6 +82,8 @@ export interface ProfitPlanillaPdfProps {
     credit: string
     status: string
     cash: string
+    receivedBy: string
+    receivedByDetail: string
     totals: string
     generated: string
     footer: string
@@ -169,11 +173,7 @@ const TOTAL_COLUMN_KEYS = new Set<BaseColumnKey>([
   'credit',
 ])
 
-const PAGE_CONTENT_WIDTH = 964
-const RECIPIENT_COL_WIDTH = 52
-
-/** Rows per page, deliberately low so a row with wrapped text still fits. */
-const ROWS_PER_PAGE = 11
+const RECIPIENT_COL_WIDTH = 104
 
 const styles = StyleSheet.create({
   page: {
@@ -257,8 +257,28 @@ const styles = StyleSheet.create({
     borderLeftWidth: 0.5,
     borderLeftColor: '#111827',
   },
-  headBlank: {
-    height: 12,
+  headSub: {
+    marginTop: 1,
+    fontFamily: 'Helvetica',
+    fontSize: 4.1,
+    textTransform: 'none',
+  },
+  paymentLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 3,
+    marginBottom: 1,
+  },
+  paymentName: {
+    flex: 1,
+    fontSize: 4.5,
+    color: '#4b5563',
+  },
+  paymentAmount: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 4.8,
+    textAlign: 'right',
   },
   dayRow: {
     flexDirection: 'row',
@@ -343,7 +363,10 @@ const styles = StyleSheet.create({
   },
 })
 
-function splitIntoPages(days: ProfitPlanillaDay[]): ProfitPlanillaDay[][] {
+function splitIntoPages(
+  days: ProfitPlanillaDay[],
+  rowsPerPage: number
+): ProfitPlanillaDay[][] {
   const pages: ProfitPlanillaDay[][] = []
   let page: ProfitPlanillaDay[] = []
   let count = 0
@@ -359,15 +382,15 @@ function splitIntoPages(days: ProfitPlanillaDay[]): ProfitPlanillaDay[][] {
   for (const day of days) {
     let remaining = day.rows
     while (remaining.length > 0) {
-      const room = ROWS_PER_PAGE - count
+      const room = rowsPerPage - count
       if (room === 0) flush()
-      const take = remaining.slice(0, Math.max(1, ROWS_PER_PAGE - count))
+      const take = remaining.slice(0, Math.max(1, rowsPerPage - count))
       page.push({ ...day, rows: take })
       count += take.length
       remaining = remaining.slice(take.length)
       if (remaining.length > 0) flush()
     }
-    if (count >= ROWS_PER_PAGE) flush()
+    if (count >= rowsPerPage) flush()
   }
 
   flush()
@@ -381,6 +404,7 @@ function Cell({
   last = false,
   credit = false,
   statusTone,
+  fontScale = 1,
 }: {
   text: string
   width?: number
@@ -388,6 +412,7 @@ function Cell({
   last?: boolean
   credit?: boolean
   statusTone?: PlanillaStatusTone
+  fontScale?: number
 }) {
   return (
     <View
@@ -401,6 +426,7 @@ function Cell({
       <Text
         style={[
           styles.cellText,
+          { fontSize: (statusTone ? 4.9 * 0.82 : 4.9) * fontScale },
           align === 'center' ? styles.center : align === 'right' ? styles.right : {},
           statusTone === 'paid'
             ? styles.statusPaid
@@ -426,10 +452,12 @@ function TableHeader({
   labels,
   recipients,
   columns,
+  fontScale,
 }: {
   labels: ProfitPlanillaPdfProps['labels']
   recipients: VisibleRecipient[]
   columns: BaseColumnDef[]
+  fontScale: number
 }) {
   return (
     <View style={styles.table}>
@@ -440,7 +468,7 @@ function TableHeader({
             style={[
               styles.headCell,
               recipients.length === 0 && index === columns.length - 1 ? styles.headLast : {},
-              { width: column.width },
+              { width: column.width, fontSize: 4.8 * fontScale },
             ]}
           >
             {labels[column.labelKey]}
@@ -451,35 +479,52 @@ function TableHeader({
             style={[
               styles.headCell,
               styles.headGroup,
-              { width: recipients.length * RECIPIENT_COL_WIDTH, borderRightWidth: 0 },
+              {
+                width: RECIPIENT_COL_WIDTH,
+                borderRightWidth: 0,
+                alignItems: 'center',
+                justifyContent: 'center',
+              },
             ]}
           >
-            <Text style={styles.center}>{labels.cash}</Text>
+            <Text style={[styles.center, { fontSize: 4.8 * fontScale }]}>
+              {labels.receivedBy}
+            </Text>
+            <Text
+              style={[styles.center, styles.headSub, { fontSize: 4.1 * fontScale }]}
+            >
+              {labels.receivedByDetail}
+            </Text>
           </View>
         )}
       </View>
-      {recipients.length > 0 && (
-        <View style={styles.headRow}>
-          {columns.map((column) => (
-            <View
-              key={column.key}
-              style={[styles.headCell, styles.headBlank, { width: column.width }]}
-            />
-          ))}
-          {recipients.map((recipient, index) => (
-            <Text
-              key={`recipient-head-${recipient.index}`}
-              style={[
-                styles.headCell,
-                styles.center,
-                { width: RECIPIENT_COL_WIDTH },
-                index === recipients.length - 1 ? styles.headLast : {},
-              ]}
-            >
-              {recipient.name}
+    </View>
+  )
+}
+
+function PaymentsCell({
+  payments,
+  fontScale,
+}: {
+  payments: { name: string; value: string }[]
+  fontScale: number
+}) {
+  const entries = payments.filter((entry) => entry.value)
+  return (
+    <View style={[styles.cell, { width: RECIPIENT_COL_WIDTH }, styles.cellLast]}>
+      {entries.length === 0 ? (
+        <Text style={[styles.cellText, styles.center, { fontSize: 4.9 * fontScale }]}>—</Text>
+      ) : (
+        entries.map((entry) => (
+          <View key={entry.name} style={styles.paymentLine}>
+            <Text style={[styles.paymentName, { fontSize: 4.5 * fontScale }]}>
+              {entry.name}
             </Text>
-          ))}
-        </View>
+            <Text style={[styles.paymentAmount, { fontSize: 4.8 * fontScale }]}>
+              {entry.value}
+            </Text>
+          </View>
+        ))
       )}
     </View>
   )
@@ -490,6 +535,8 @@ export function ProfitPlanillaPdf({
   rangeLabel,
   generatedLabel,
   logoDataUri,
+  pageSize = 'legal',
+  textScale = 1,
   days,
   recipients,
   hiddenColumns = [],
@@ -497,6 +544,11 @@ export function ProfitPlanillaPdf({
   totals,
   labels,
 }: ProfitPlanillaPdfProps) {
+  const pageLetter = pageSize === 'letter'
+  const fontScale = textScale * (pageLetter ? 0.85 : 1)
+  const contentWidth = pageLetter ? 748 : 964
+  const rowsPerPage =
+    textScale >= 1.4 ? 7 : textScale >= 1.2 ? 8 : pageLetter ? 10 : 11
   const hidden = new Set(hiddenColumns)
   const expenseColumnDefs: {
     key: string
@@ -533,9 +585,10 @@ export function ProfitPlanillaPdf({
     .map((name, index) => ({ name, index }))
     .filter((recipient) => !hidden.has(`recipient:${recipient.index}`))
   const baseWidth = visibleBase.reduce((sum, column) => sum + column.width, 0)
+  const recipientWidth = visibleRecipients.length > 0 ? RECIPIENT_COL_WIDTH : 0
   const baseScale =
     baseWidth > 0
-      ? Math.max(0.5, (PAGE_CONTENT_WIDTH - visibleRecipients.length * RECIPIENT_COL_WIDTH) / baseWidth)
+      ? Math.max(0.5, (contentWidth - recipientWidth) / baseWidth)
       : 1
   const columns = visibleBase.map((column) => ({
     ...column,
@@ -567,7 +620,7 @@ export function ProfitPlanillaPdf({
           .map((word) => word.slice(0, 1))
           .join('')
           .toUpperCase()
-  const pages = splitIntoPages(days)
+  const pages = splitIntoPages(days, rowsPerPage)
   const pagesToRender = pages.length > 0 ? pages : [[]]
 
   return (
@@ -577,7 +630,7 @@ export function ProfitPlanillaPdf({
         return (
           <Page
             key={`planilla-page-${pageIndex}`}
-            size="LEGAL"
+            size={pageLetter ? 'LETTER' : 'LEGAL'}
             orientation="landscape"
             style={styles.page}
           >
@@ -598,11 +651,21 @@ export function ProfitPlanillaPdf({
               </View>
             </View>
 
-            <TableHeader labels={labels} recipients={visibleRecipients} columns={columns} />
+            <TableHeader
+              labels={labels}
+              recipients={visibleRecipients}
+              columns={columns}
+              fontScale={fontScale}
+            />
 
             {pageDays.length === 0 && (
               <View style={styles.row}>
-                <Text style={[styles.cell, { flex: 1, paddingVertical: 12, textAlign: 'center' }]}>
+                <Text
+                  style={[
+                    styles.cell,
+                    { flex: 1, paddingVertical: 12, textAlign: 'center', fontSize: 4.9 * fontScale },
+                  ]}
+                >
                   {labels.empty}
                 </Text>
               </View>
@@ -611,9 +674,9 @@ export function ProfitPlanillaPdf({
             {pageDays.map((day) => (
               <View key={`${day.dateLabel}-${day.dayLabel}`}>
                 <View style={styles.dayRow} wrap={false}>
-                  <Text style={styles.dayCell}>
+                  <Text style={[styles.dayCell, { fontSize: 5.4 * fontScale }]}>
                     {day.dayLabel}
-                    {day.dateLabel ? ` Â· ${day.dateLabel}` : ''}
+                    {day.dateLabel ? ` · ${day.dateLabel}` : ''}
                   </Text>
                 </View>
                 {day.rows.map((row, index) => (
@@ -630,21 +693,22 @@ export function ProfitPlanillaPdf({
                         align={column.align}
                         credit={column.key === 'credit'}
                         statusTone={column.key === 'status' ? row.statusTone : undefined}
+                        fontScale={fontScale}
                         last={
                           visibleRecipients.length === 0 &&
                           columnIndex === columns.length - 1
                         }
                       />
                     ))}
-                    {visibleRecipients.map((recipient, recipientIndex) => (
-                      <Cell
-                        key={`${row.orderNumber}-payment-${recipient.index}`}
-                        text={row.payments[recipient.index] || ''}
-                        width={RECIPIENT_COL_WIDTH}
-                        align="right"
-                        last={recipientIndex === visibleRecipients.length - 1}
+                    {visibleRecipients.length > 0 && (
+                      <PaymentsCell
+                        payments={visibleRecipients.map((recipient) => ({
+                          name: recipient.name,
+                          value: row.payments[recipient.index] || '',
+                        }))}
+                        fontScale={fontScale}
                       />
-                    ))}
+                    )}
                   </View>
                 ))}
               </View>
@@ -656,7 +720,7 @@ export function ProfitPlanillaPdf({
                   <Text
                     style={[
                       styles.totalCell,
-                      { width: labelWidth },
+                      { width: labelWidth, fontSize: 4.9 * fontScale },
                       labelSpan === columns.length && visibleRecipients.length === 0
                         ? styles.cellLast
                         : {},
@@ -676,7 +740,7 @@ export function ProfitPlanillaPdf({
                       style={[
                         styles.totalCell,
                         value ? styles.right : {},
-                        { width: column.width },
+                        { width: column.width, fontSize: 4.9 * fontScale },
                         column.key === 'credit' ? styles.creditCell : {},
                         isLast ? styles.cellLast : {},
                       ]}
@@ -685,19 +749,15 @@ export function ProfitPlanillaPdf({
                     </Text>
                   )
                 })}
-                {visibleRecipients.map((recipient, index) => (
+                {visibleRecipients.length > 0 && (
                   <Text
-                    key={`total-payment-${recipient.index}`}
                     style={[
                       styles.totalCell,
-                      styles.right,
-                      { width: RECIPIENT_COL_WIDTH },
-                      index === visibleRecipients.length - 1 ? styles.cellLast : {},
+                      { width: RECIPIENT_COL_WIDTH, fontSize: 4.9 * fontScale },
+                      styles.cellLast,
                     ]}
-                  >
-                    {totals.payments[recipient.index] || ''}
-                  </Text>
-                ))}
+                  />
+                )}
               </View>
             )}
 
@@ -710,10 +770,11 @@ export function ProfitPlanillaPdf({
                   marginTop: 7,
                 }}
               >
-                <Text style={{ fontSize: 5.4, color: '#4b5563' }}>
-                  {labels.expenses}: <Text style={{ fontFamily: 'Helvetica-Bold' }}>{totals.expenses}</Text>
+                <Text style={{ fontSize: 5.4 * fontScale, color: '#4b5563' }}>
+                  {labels.expenses}:{' '}
+                  <Text style={{ fontFamily: 'Helvetica-Bold' }}>{totals.expenses}</Text>
                 </Text>
-                <Text style={{ fontSize: 5.4, color: '#111827' }}>
+                <Text style={{ fontSize: 5.4 * fontScale, color: '#111827' }}>
                   {labels.netUtility}:{' '}
                   <Text style={{ fontFamily: 'Helvetica-Bold' }}>{totals.netUtility}</Text>
                 </Text>
@@ -727,7 +788,11 @@ export function ProfitPlanillaPdf({
         )
       })}
       {expenses.length > 0 && visibleExpenseColumns.length > 0 && (
-        <Page size="LEGAL" orientation="landscape" style={styles.page}>
+        <Page
+          size={pageLetter ? 'LETTER' : 'LEGAL'}
+          orientation="landscape"
+          style={styles.page}
+        >
           <View style={styles.header}>
             <View style={styles.logo}>
               {logoDataUri ? (
@@ -751,7 +816,11 @@ export function ProfitPlanillaPdf({
                 {visibleExpenseColumns.map((column) => (
                   <Text
                     key={column.key}
-                    style={[styles.headCell, column.width ? { width: column.width } : { flex: 1 }]}
+                    style={[
+                      styles.headCell,
+                      { fontSize: 4.8 * fontScale },
+                      column.width ? { width: column.width } : { flex: 1 },
+                    ]}
                   >
                     {labels[column.labelKey]}
                   </Text>
@@ -767,6 +836,7 @@ export function ProfitPlanillaPdf({
                       <Text
                         style={[
                           styles.cellText,
+                          { fontSize: 4.9 * fontScale },
                           column.align === 'right' ? styles.right : {},
                         ]}
                       >
@@ -784,6 +854,7 @@ export function ProfitPlanillaPdf({
                       key={column.key}
                       style={[
                         styles.totalCell,
+                        { fontSize: 4.9 * fontScale },
                         column.width ? { width: column.width } : { flex: 1 },
                       ]}
                     >
@@ -791,7 +862,13 @@ export function ProfitPlanillaPdf({
                     </Text>
                   ))}
                 {visibleExpenseColumns.some((column) => column.key === 'expense:amount') && (
-                  <Text style={[styles.totalCell, styles.right, { width: 82 }]}>
+                  <Text
+                    style={[
+                      styles.totalCell,
+                      styles.right,
+                      { width: 82, fontSize: 4.9 * fontScale },
+                    ]}
+                  >
                     {totals.routeExpenses ?? totals.expenses}
                   </Text>
                 )}

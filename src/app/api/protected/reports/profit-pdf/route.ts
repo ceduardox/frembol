@@ -35,6 +35,25 @@ export async function GET(request: Request) {
     .map((key) => key.trim())
     .filter(Boolean)
     .slice(0, 100)
+  const pageSize = url.searchParams.get('pageSize') === 'letter' ? 'letter' : 'legal'
+  const textSizeParam = url.searchParams.get('textSize')
+  const textSize =
+    textSizeParam === 'xs' ||
+    textSizeParam === 'small' ||
+    textSizeParam === 'large' ||
+    textSizeParam === 'xl'
+      ? textSizeParam
+      : 'normal'
+  const textScale =
+    textSize === 'xs'
+      ? 0.7
+      : textSize === 'small'
+        ? 0.85
+        : textSize === 'large'
+          ? 1.25
+          : textSize === 'xl'
+            ? 1.45
+            : 1
 
   const [settings, locale, recipientsSetting, jobsResult, expensesResult] = await Promise.all([
     db.appSetting.findMany({
@@ -76,10 +95,12 @@ export async function GET(request: Request) {
   const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
   const logoFile = await loadPrintLogo(logoPath)
   const cacheKey = pdfCacheKey({
-    renderer: 'planilla-v16',
+    renderer: 'planilla-v20',
     organizationId: ctx.organizationId,
     from,
     to,
+    pageSize,
+    textScale,
     locale,
     settingsMap,
     logoPath,
@@ -174,6 +195,8 @@ export async function GET(request: Request) {
   const element = React.createElement(ProfitPlanillaPdf, {
     workshopName: settingsMap['workshop.name'] || 'Frembol',
     logoDataUri,
+    pageSize,
+    textScale,
     rangeLabel: `${date(from)} - ${date(to)}`,
     generatedLabel: date(todayIso()),
     days: model.days,
@@ -197,6 +220,8 @@ export async function GET(request: Request) {
       credit: t('credit'),
       status: t('status'),
       cash: t('cash'),
+      receivedBy: t('receivedBy'),
+      receivedByDetail: t('receivedByDetail'),
       totals: t('totals'),
       generated: t('generated'),
       footer: t('historyFooter'),
