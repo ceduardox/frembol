@@ -27,9 +27,10 @@ export async function GET(request: Request) {
   if (from > to) {
     return NextResponse.json({ error: 'Invalid date range' }, { status: 400 })
   }
+  const spentBy = (url.searchParams.get('spentBy') ?? '').trim().slice(0, 120)
 
   const [result, settings, locale] = await Promise.all([
-    getExpenses({ from, to }),
+    getExpenses({ from, to, spentBy: spentBy || undefined }),
     db.appSetting.findMany({
       where: {
         organizationId: ctx.organizationId,

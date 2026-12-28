@@ -107,18 +107,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
           total: roundMoney(unitPrice * body.quantity),
         }
       } else {
-        if (!body.name) {
-          return apiError(400, 'invalid_request', 'Name a part, or scan one from stock.')
-        }
-        line = {
-          serviceRecordId: job.id,
-          name: body.name,
-          partNumber: body.partNumber,
-          quantity: body.quantity,
-          unitPrice: 0,
-          unitCost: 0,
-          total: 0,
-        }
+        return apiError(400, 'invalid_request', 'Selecciona un repuesto del inventario.')
       }
 
       try {

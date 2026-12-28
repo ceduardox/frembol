@@ -146,9 +146,30 @@ export async function getRevenueReport(params: ReportRange) {
       }
 
       const expenseRows = await db.expense.findMany({
-        where: { organizationId, date: { gte: start, lt: end } },
+        where: {
+          organizationId,
+          kind: 'operating',
+          status: 'posted',
+          date: { gte: start, lt: end },
+        },
         select: { amount: true, date: true },
       })
+      const purchaseRows = await db.expense.findMany({
+        where: {
+          organizationId,
+          kind: 'inventory_purchase',
+          status: 'posted',
+          date: { gte: start, lt: end },
+        },
+        select: { amount: true, date: true },
+      })
+      const purchasesByMonth = new Map<string, number>()
+      let totalInventoryPurchases = 0
+      for (const purchase of purchaseRows) {
+        const month = workshopMonthKey(purchase.date, tz)
+        purchasesByMonth.set(month, (purchasesByMonth.get(month) ?? 0) + purchase.amount)
+        totalInventoryPurchases += purchase.amount
+      }
       for (const expense of expenseRows) {
         const month = workshopMonthKey(expense.date, tz)
         if (!monthly[month]) {
@@ -167,13 +188,18 @@ export async function getRevenueReport(params: ReportRange) {
       }
 
       return {
-        monthly: Object.entries(monthly).map(([month, data]) => ({
-          month,
-          ...data,
-          partsNetProfit: data.partsRevenue - data.partsCost,
-          grossProfit: data.partsRevenue - data.partsCost + data.laborRevenue,
-          netProfit: data.partsRevenue - data.partsCost + data.laborRevenue - data.expenses,
-        })),
+        monthly: Object.entries(monthly).map(([month, data]) => {
+          const inventoryPurchases = purchasesByMonth.get(month) ?? 0
+          return {
+            month,
+            ...data,
+            inventoryPurchases,
+            partsNetProfit: data.partsRevenue - data.partsCost,
+            grossProfit: data.partsRevenue - data.partsCost + data.laborRevenue,
+            netProfit:
+              data.partsRevenue + data.laborRevenue - data.expenses - inventoryPurchases,
+          }
+        }),
         byType: Object.entries(byType).map(([type, data]) => ({ type, ...data })),
         summary: {
           totalRevenue,
@@ -185,8 +211,10 @@ export async function getRevenueReport(params: ReportRange) {
           totalPartsNetProfit: totalPartsRevenue - totalPartsCost,
           totalLaborRevenue,
           totalExpenses,
+          totalInventoryPurchases,
           grossProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue,
-          netProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue - totalExpenses,
+          netProfit:
+            totalPartsRevenue + totalLaborRevenue - totalExpenses - totalInventoryPurchases,
         },
       }
     },

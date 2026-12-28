@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Facture verrouillée, modification désactivée"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Paiements",
     "markUnpaid": "Marquer comme Non Payé",
     "markPaid": "Marquer comme Payé",

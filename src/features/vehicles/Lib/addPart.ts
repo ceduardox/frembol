@@ -67,19 +67,28 @@ export async function addPart(args: {
     },
   })
   if (!record) throw new AddPartError('job_not_found', 'Service record not found')
+  if (!input.inventoryPartId) {
+    throw new Error('Los repuestos deben seleccionarse del inventario')
+  }
+  const inventoryPart = await db.inventoryPart.findFirst({
+    where: { id: input.inventoryPartId, organizationId, isArchived: false },
+  })
+  if (!inventoryPart) {
+    throw new Error('Repuesto de inventario no encontrado o archivado')
+  }
 
   const part = await db.$transaction(async (tx) => {
     const created = await tx.servicePart.create({
       data: {
-        partNumber: input.partNumber || null,
-        name: input.name,
+        partNumber: inventoryPart.partNumber,
+        name: inventoryPart.name,
         quantity: input.quantity,
-        unit: input.unit || null,
-        category: input.category || null,
+        unit: inventoryPart.unit || null,
+        category: inventoryPart.category || null,
         unitPrice: input.unitPrice,
         total: input.total,
-        unitCost: input.unitCost,
-        inventoryPartId: input.inventoryPartId || null,
+        unitCost: inventoryPart.unitCost,
+        inventoryPartId: inventoryPart.id,
         serviceRecordId: record.id,
       },
     })
@@ -117,7 +126,7 @@ export async function addPart(args: {
       tx,
       organizationId,
       [],
-      [{ inventoryPartId: input.inventoryPartId ?? undefined, quantity: input.quantity }],
+      [{ inventoryPartId: inventoryPart.id, quantity: input.quantity }],
       {
         reason: 'service_record',
         userId,

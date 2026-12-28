@@ -12,4 +12,6 @@ export const STOCK_MOVEMENT_REASONS = [
   'quote_conversion',
   'manual_adjustment',
   'bulk_markup',
+  'purchase',
+  'purchase_void',
 ] as const

@@ -12,6 +12,7 @@ export interface PlanillaExpense {
   description: string
   spentBy?: string
   amount: number
+  kind?: 'operating' | 'inventory'
 }
 
 export interface PlanillaBuildOptions {
@@ -26,6 +27,8 @@ export interface PlanillaBuildOptions {
   /** Business expenses in the same window; they reduce net utility. */
   expensesTotal?: number
   expenses?: PlanillaExpense[]
+  /** Inventory purchases in the same window; cash-basis cost, not materials twice. */
+  purchases?: PlanillaExpense[]
 }
 
 export interface PlanillaTotals {
@@ -38,6 +41,7 @@ export interface PlanillaTotals {
   expenses: string
   materialsCost: string
   routeExpenses: string
+  inventoryPurchases: string
   netUtility: string
 }
 
@@ -90,7 +94,10 @@ export function buildPlanillaModel(
 
   for (const job of sortedJobs) {
     const visibleParts = job.parts.filter((part) => part.showInPdf !== false)
-    const partsPrice = visibleParts.reduce((sum, part) => sum + part.total, 0)
+    const partsPrice = visibleParts.reduce(
+      (sum, part) => sum + (part.revenue ?? part.total),
+      0
+    )
     const partsCost = visibleParts.reduce(
       (sum, part) => sum + part.unitCost * part.quantity,
       0
@@ -100,7 +107,7 @@ export function buildPlanillaModel(
     const paid = job.paid
     const credit = Math.max(0, charged - paid)
     const tone = planillaStatusTone(charged, paid)
-    const rowUtility = laborAmount + partsPrice - partsCost
+    const rowUtility = laborAmount + partsPrice
     const paymentMap = new Map<string, number>()
     for (const payment of job.payments) {
       const key = payment.receivedBy || options.unassignedLabel
@@ -168,7 +175,17 @@ export function buildPlanillaModel(
   }
 
   const expensesByDay = new Map<string, PlanillaExpense[]>()
-  for (const expense of options.expenses ?? []) {
+  const allExpenses: PlanillaExpense[] = [
+    ...(options.expenses ?? []).map((expense) => ({
+      ...expense,
+      kind: expense.kind ?? ('operating' as const),
+    })),
+    ...(options.purchases ?? []).map((expense) => ({
+      ...expense,
+      kind: 'inventory' as const,
+    })),
+  ]
+  for (const expense of allExpenses) {
     const key = expense.date.slice(0, 10)
     const list = expensesByDay.get(key)
     if (list) list.push(expense)
@@ -253,6 +270,10 @@ export function buildPlanillaModel(
     (sum, expense) => sum + expense.amount,
     0
   )
+  const totalInventoryPurchases = (options.purchases ?? []).reduce(
+    (sum, expense) => sum + expense.amount,
+    0
+  )
 
   return {
     days: [...byDay.values()].sort((a, b) =>
@@ -266,9 +287,12 @@ export function buildPlanillaModel(
       paid: options.money(totalPaid),
       credit: options.money(totalCredit),
       payments: totalPayments.map((value) => (value > 0 ? options.money(value) : '')),
-      expenses: options.money(totalGastos),
-      materialsCost: options.money(totalGastos - totalRouteExpenses),
+      expenses: options.money(totalRouteExpenses + totalInventoryPurchases),
+      materialsCost: options.money(
+        totalGastos - totalRouteExpenses - totalInventoryPurchases
+      ),
       routeExpenses: options.money(totalRouteExpenses),
+      inventoryPurchases: options.money(totalInventoryPurchases),
       netUtility: options.money(totalUtility),
     },
   }

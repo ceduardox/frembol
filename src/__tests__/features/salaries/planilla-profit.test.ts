@@ -68,7 +68,7 @@ const options = {
 }
 
 describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
-  it('descuenta el costo de los items y el gasto de la ruta: 700 + 500 - 100 - 150 = 950', () => {
+  it('suma utilidad bruta y resta gasto de la ruta: 700 + 500 - 150 = 1050', () => {
     const model = buildPlanillaModel([job()], {
       ...options,
       expensesTotal: 150,
@@ -86,7 +86,7 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
     expect(row.pu).toBe('700.00')
     expect(row.pm).toBe('500.00')
     expect(row.expenseAmount).toBe('')
-    expect(row.utility).toBe('1100.00')
+    expect(row.utility).toBe('1200.00')
 
     expect(row.expenseItems).toBeUndefined()
     expect(row.expenses).toBe('')
@@ -96,12 +96,12 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
     expect(expensesRow.detail).toBe('Gastos del dÃ­a')
     expect(expensesRow.expenseAmount).toBe('150.00')
     expect(expensesRow.amount).toBe('1200.00')
-    expect(expensesRow.utility).toBe('950.00')
+    expect(expensesRow.utility).toBe('1050.00')
     expect(expensesRow.expenseItems?.map((item) => item.amount)).toEqual(['150.00'])
     expect(expensesRow.expenses).toContain('Electricidad')
 
-    expect(model.totals.utility).toBe('950.00')
-    expect(model.totals.expenses).toBe('250.00')
+    expect(model.totals.utility).toBe('1050.00')
+    expect(model.totals.expenses).toBe('150.00')
     expect(model.totals.routeExpenses).toBe('150.00')
     expect(model.totals.pm).toBe('500.00')
     expect(model.totals.amount).toBe('1200.00')
@@ -112,10 +112,11 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
 
     const row = model.days[0].rows[0]
     expect(row.expenseAmount).toBe('')
-    expect(row.utility).toBe('1100.00')
+    expect(row.utility).toBe('1200.00')
     expect(row.expenseItems).toBeUndefined()
     expect(row.expenses).toBe('')
-    expect(model.totals.expenses).toBe('100.00')
+    expect(model.totals.expenses).toBe('0.00')
+    expect(model.totals.materialsCost).toBe('100.00')
     expect(model.totals.routeExpenses).toBe('0.00')
   })
 
@@ -136,10 +137,10 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
     const jobDay = model.days.find((day) => day.dateKey === '2026-12-13')
     expect(expenseDay?.rows[0].utility).toBe('-150.00')
     expect(expenseDay?.rows[0].expenseAmount).toBe('150.00')
-    expect(jobDay?.rows[0].utility).toBe('1100.00')
+    expect(jobDay?.rows[0].utility).toBe('1200.00')
 
-    expect(model.totals.utility).toBe('950.00')
-    expect(model.totals.expenses).toBe('250.00')
+    expect(model.totals.utility).toBe('1050.00')
+    expect(model.totals.expenses).toBe('150.00')
     expect(model.totals.routeExpenses).toBe('150.00')
   })
 
@@ -204,7 +205,7 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
     expect(row.pu).toBe('700.00')
     expect(row.pm).toBe('500.00')
     expect(row.expenseAmount).toBe('')
-    expect(row.utility).toBe('1020.00')
+    expect(row.utility).toBe('1200.00')
     expect(row.expenseItems).toBeUndefined()
     expect(row.expenses).toBe('')
     expect(row.expenses).not.toContain('Electricidad')
@@ -212,11 +213,12 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
     const expensesRow = model.days[0].rows[1]
     expect(expensesRow.expenseAmount).toBe('150.00')
     expect(expensesRow.amount).toBe('1200.00')
-    expect(expensesRow.utility).toBe('870.00')
+    expect(expensesRow.utility).toBe('1050.00')
     expect(expensesRow.expenses).toContain('Electricidad')
 
-    expect(model.totals.utility).toBe('870.00')
-    expect(model.totals.expenses).toBe('330.00')
+    expect(model.totals.utility).toBe('1050.00')
+    expect(model.totals.expenses).toBe('150.00')
+    expect(model.totals.materialsCost).toBe('180.00')
     expect(model.totals.routeExpenses).toBe('150.00')
     expect(model.totals.pm).toBe('500.00')
     expect(model.totals.amount).toBe('1200.00')
@@ -281,18 +283,18 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
 
     expect(jobA.customer).toBe('Cliente A')
     expect(jobA.expenseAmount).toBe('')
-    expect(jobA.utility).toBe('1100.00')
+    expect(jobA.utility).toBe('1200.00')
     expect(jobA.expenses).not.toContain('Electricidad')
 
     expect(jobB.customer).toBe('Cliente B')
     expect(jobB.expenseAmount).toBe('')
-    expect(jobB.utility).toBe('450.00')
+    expect(jobB.utility).toBe('500.00')
     expect(jobB.expenses).not.toContain('Comida')
 
     expect(dayExpenses.detail).toBe('Gastos del dÃ­a')
     expect(dayExpenses.expenseAmount).toBe('200.00')
     expect(dayExpenses.amount).toBe('1700.00')
-    expect(dayExpenses.utility).toBe('1350.00')
+    expect(dayExpenses.utility).toBe('1500.00')
     expect(dayExpenses.expenseItems?.map((item) => item.amount)).toEqual([
       '150.00',
       '50.00',
@@ -300,8 +302,9 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
     expect(dayExpenses.expenses).toContain('Electricidad')
     expect(dayExpenses.expenses).toContain('Comida')
 
-    expect(model.totals.utility).toBe('1350.00')
-    expect(model.totals.expenses).toBe('350.00')
+    expect(model.totals.utility).toBe('1500.00')
+    expect(model.totals.expenses).toBe('200.00')
+    expect(model.totals.materialsCost).toBe('150.00')
     expect(model.totals.routeExpenses).toBe('200.00')
     expect(model.totals.pm).toBe('700.00')
     expect(model.totals.amount).toBe('1700.00')
@@ -334,5 +337,30 @@ describe('buildPlanillaModel â€” utilidad con materiales y gastos', () => {
     expect(row.expenses).toBe('')
     expect(row.expenseAmount).toBe('')
     expect(row.utility).toBe('800.00')
+  })
+  it('compra de inventario: resta compra completa y material usado queda informativo', () => {
+    const model = buildPlanillaModel([job()], {
+      ...options,
+      expenses: [],
+      purchases: [
+        {
+          date: '2026-12-14',
+          category: 'Compras de inventario',
+          description: '10 tornillos',
+          amount: 100,
+        },
+      ],
+    })
+
+    const jobRow = model.days[0].rows[0]
+    expect(jobRow.utility).toBe('1200.00')
+    const expensesRow = model.days[0].rows[1]
+    expect(expensesRow.expenseAmount).toBe('100.00')
+    expect(expensesRow.utility).toBe('1100.00')
+    expect(model.totals.utility).toBe('1100.00')
+    expect(model.totals.materialsCost).toBe('100.00')
+    expect(model.totals.routeExpenses).toBe('0.00')
+    expect(model.totals.inventoryPurchases).toBe('100.00')
+    expect(model.totals.expenses).toBe('100.00')
   })
 })

@@ -32,7 +32,7 @@ import {
   parseWorkshopDateTime,
   toSafeWorkshopDate,
 } from '@/lib/workshop-datetime'
-import { zonedDayKey, zonedParts } from '@/lib/timezone'
+import { addZonedDays, startOfZonedDay, zonedDayKey, zonedParts } from '@/lib/timezone'
 import { serviceDateOrderBy } from '@/lib/date-sort'
 import { notificationBus } from '@/lib/notification-bus'
 import { PermissionAction, PermissionSubject } from '@/lib/permissions'
@@ -547,27 +547,27 @@ export async function createServiceRecord(input: unknown) {
           // by reconcileInventoryForParts below).
           const enrichedParts = []
           for (const p of partItems) {
-            let resolvedUnitCost = p.unitCost ?? 0
-            if (p.inventoryPartId) {
-              const invPart = await tx.inventoryPart.findFirst({
-                where: { id: p.inventoryPartId, organizationId },
-              })
-              if (invPart) {
-                resolvedUnitCost = invPart.unitCost ?? resolvedUnitCost
-              }
+            if (!p.inventoryPartId) {
+              throw new Error('Los repuestos deben seleccionarse del inventario')
+            }
+            const invPart = await tx.inventoryPart.findFirst({
+              where: { id: p.inventoryPartId, organizationId, isArchived: false },
+            })
+            if (!invPart) {
+              throw new Error('Repuesto de inventario no encontrado o archivado')
             }
             enrichedParts.push({
-              partNumber: p.partNumber,
-              name: p.name,
+              partNumber: invPart.partNumber,
+              name: invPart.name,
               quantity: p.quantity,
-              unit: p.unit ?? null,
-              category: p.category ?? null,
+              unit: invPart.unit ?? null,
+              category: invPart.category ?? null,
               unitPrice: p.unitPrice,
               total: p.total,
-              unitCost: resolvedUnitCost,
+              unitCost: invPart.unitCost ?? 0,
               markupPercent: p.markupPercent ?? 0,
-              inventoryPartId: p.inventoryPartId || null,
-              receiptUrl: p.receiptUrl || null,
+              inventoryPartId: p.inventoryPartId,
+              receiptUrl: null,
               showInPdf: p.showInPdf ?? true,
               serviceRecordId: created.id,
             })
@@ -870,13 +870,37 @@ export async function updateServiceRecord(input: unknown) {
           // reduced or removed on an existing work order).
           const previousParts = await tx.servicePart.findMany({
             where: { serviceRecordId: id },
-            select: { inventoryPartId: true, quantity: true },
+            select: {
+              inventoryPartId: true,
+              quantity: true,
+              name: true,
+              partNumber: true,
+              unit: true,
+              category: true,
+              unitCost: true,
+              receiptUrl: true,
+            },
           })
+          const previousByInventory = new Map<
+            string,
+            (typeof previousParts)[number][]
+          >()
+          for (const part of previousParts) {
+            if (!part.inventoryPartId) continue
+            const list = previousByInventory.get(part.inventoryPartId) ?? []
+            list.push(part)
+            previousByInventory.set(part.inventoryPartId, list)
+          }
+          let remainingLegacy = previousParts.filter((part) => !part.inventoryPartId).length
 
-          await tx.servicePart.deleteMany({ where: { serviceRecordId: id } })
-          if (partItems.length > 0) {
-            await tx.servicePart.createMany({
-              data: partItems.map((p) => ({
+          const resolvedParts = []
+          for (const p of partItems) {
+            if (!p.inventoryPartId) {
+              if (remainingLegacy <= 0) {
+                throw new Error('Los repuestos deben seleccionarse del inventario')
+              }
+              remainingLegacy -= 1
+              resolvedParts.push({
                 partNumber: p.partNumber,
                 name: p.name,
                 quantity: p.quantity,
@@ -886,12 +910,58 @@ export async function updateServiceRecord(input: unknown) {
                 total: p.total,
                 unitCost: p.unitCost ?? 0,
                 markupPercent: p.markupPercent ?? 0,
-                inventoryPartId: p.inventoryPartId || null,
+                inventoryPartId: null,
                 receiptUrl: p.receiptUrl || null,
                 showInPdf: p.showInPdf ?? true,
                 serviceRecordId: id,
-              })),
+              })
+              continue
+            }
+            const previousMatch = previousByInventory.get(p.inventoryPartId)?.shift()
+            if (previousMatch) {
+              resolvedParts.push({
+                partNumber: previousMatch.partNumber,
+                name: previousMatch.name,
+                quantity: p.quantity,
+                unit: previousMatch.unit ?? null,
+                category: previousMatch.category ?? null,
+                unitPrice: p.unitPrice,
+                total: p.total,
+                unitCost: previousMatch.unitCost ?? 0,
+                markupPercent: p.markupPercent ?? 0,
+                inventoryPartId: p.inventoryPartId,
+                receiptUrl: previousMatch.receiptUrl ?? null,
+                showInPdf: p.showInPdf ?? true,
+                serviceRecordId: id,
+              })
+              continue
+            }
+            const invPart = await tx.inventoryPart.findFirst({
+              where: { id: p.inventoryPartId, organizationId, isArchived: false },
             })
+            if (!invPart) {
+              throw new Error('Repuesto de inventario no encontrado o archivado')
+            }
+            resolvedParts.push({
+              partNumber: invPart.partNumber,
+              name: invPart.name,
+              quantity: p.quantity,
+              unit: invPart.unit ?? null,
+              category: invPart.category ?? null,
+              unitPrice: p.unitPrice,
+              total: p.total,
+              unitCost: invPart.unitCost ?? 0,
+              markupPercent: p.markupPercent ?? 0,
+              inventoryPartId: p.inventoryPartId,
+              receiptUrl: null,
+              showInPdf: p.showInPdf ?? true,
+              serviceRecordId: id,
+            })
+          }
+
+          await tx.servicePart.deleteMany({ where: { serviceRecordId: id } })
+          if (resolvedParts.length > 0) {
+            await tx.servicePart.createMany({ data: resolvedParts })
           }
 
           await reconcileInventoryForParts(tx, organizationId, previousParts, partItems, {
@@ -1281,6 +1351,9 @@ export async function getWorkOrders(params: {
   sortOrder?: 'asc' | 'desc'
   /** 'today': what the workshop owes a customer by the end of today. */
   due?: string
+  /** Inclusive ISO date bounds on the work order's displayed date. */
+  from?: string
+  to?: string
 }) {
   return withAuth(
     async ({ organizationId }) => {
@@ -1308,6 +1381,28 @@ export async function getWorkOrders(params: {
         where.status = { not: 'completed' }
       } else if (params.status && params.status !== 'all') {
         where.status = params.status
+      }
+
+      const isoDate = (value: string | undefined) =>
+        value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined
+      const fromDate = isoDate(params.from)
+      const toDate = isoDate(params.to)
+      if (fromDate || toDate) {
+        const timeZone = await workshopTimeZone(organizationId)
+        const range: { gte?: Date; lt?: Date } = {}
+        const fromStart = fromDate ? toSafeWorkshopDate(fromDate, timeZone) : undefined
+        const toEnd = toDate ? toSafeWorkshopDate(toDate, timeZone) : undefined
+        if (fromStart) range.gte = startOfZonedDay(fromStart, timeZone)
+        if (toEnd) range.lt = addZonedDays(startOfZonedDay(toEnd, timeZone), 1, timeZone)
+        where.AND = [
+          ...(where.AND ?? []),
+          {
+            OR: [
+              { startDateTime: { not: null, ...range } },
+              { startDateTime: null, serviceDate: range },
+            ],
+          },
+        ]
       }
 
       if (params.search) {

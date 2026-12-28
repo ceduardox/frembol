@@ -25,7 +25,9 @@ vi.mock('@/lib/db', () => {
     servicePart: { create: vi.fn(), aggregate: vi.fn() },
     // findMany: a percentage shop fee is re-priced before the job is re-totalled.
     serviceLabor: { aggregate: vi.fn(), findMany: vi.fn(async () => []) },
-    inventoryPart: { update: vi.fn(), updateMany: vi.fn() },
+    inventoryPart: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    stockMovement: { createMany: vi.fn() },
+    $queryRaw: vi.fn(),
   }
   // Run the transaction callback against the same mock db (tx === db).
   db.$transaction = vi.fn(async (cb: any) => cb(db))
@@ -64,6 +66,16 @@ beforeEach(() => {
   // (invoke the callback with the mock db as the transaction client).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   vi.mocked(db.$transaction).mockImplementation(async (cb: any) => cb(db))
+  vi.mocked(db.inventoryPart.findFirst).mockResolvedValue({
+    id: 'inv-1',
+    name: 'New Part',
+    partNumber: null,
+    unit: null,
+    category: null,
+    unitCost: 50,
+    organizationId: ORG,
+  } as any)
+  vi.mocked(db.$queryRaw).mockResolvedValue([{ quantity: -1 }] as any)
 })
 
 describe('addPartToServiceRecord — totals recalculation', () => {
@@ -85,6 +97,7 @@ describe('addPartToServiceRecord — totals recalculation', () => {
 
     await addPartToServiceRecord({
       serviceRecordId: RECORD_ID,
+      inventoryPartId: 'inv-1',
       name: 'New Part',
       quantity: 1,
       unitPrice: 100,
@@ -122,6 +135,7 @@ describe('addPartToServiceRecord — totals recalculation', () => {
 
     await addPartToServiceRecord({
       serviceRecordId: RECORD_ID,
+      inventoryPartId: 'inv-1',
       name: 'Inclusive Part',
       quantity: 1,
       unitPrice: 125,
@@ -154,6 +168,7 @@ describe('addPartToServiceRecord — totals recalculation', () => {
 
     await addPartToServiceRecord({
       serviceRecordId: RECORD_ID,
+      inventoryPartId: 'inv-1',
       name: 'Discounted Part',
       quantity: 1,
       unitPrice: 110,
@@ -181,10 +196,12 @@ describe('addPartToServiceRecord — totals recalculation', () => {
     } as any)
     vi.mocked(db.servicePart.create).mockResolvedValue({ id: 'part-1' } as any)
     vi.mocked(db.servicePart.aggregate).mockResolvedValue({ _sum: { total: 23 } } as any)
+    vi.mocked(db.inventoryPart.findFirst).mockResolvedValue({ id: 'inv-1', name: 'Engine oil 5W-30', partNumber: null, unit: 'l', category: null, unitCost: 6, organizationId: ORG } as any)
     vi.mocked(db.serviceLabor.aggregate).mockResolvedValue({ _sum: { total: 0 } } as any)
 
     await addPartToServiceRecord({
       serviceRecordId: RECORD_ID,
+      inventoryPartId: 'inv-1',
       name: 'Engine oil 5W-30',
       quantity: 2.5,
       unit: 'l',

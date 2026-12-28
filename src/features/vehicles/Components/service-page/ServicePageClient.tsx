@@ -396,18 +396,24 @@ export function ServicePageClient({
     }))
     formState.dirtySetLaborItems((prev) => [...newItems, ...prev])
 
-    if (preset.parts?.length) {
-      const newParts = preset.parts.map((part) => ({
-        name: part.name,
-        partNumber: part.partNumber || '',
+    const presetParts = (preset.parts ?? [])
+      .map((part) => ({
+        part,
+        stockPart: inventoryParts.find((candidate) => candidate.id === part.inventoryPartId),
+      }))
+      .filter((entry) => Boolean(entry.stockPart))
+    if (presetParts.length) {
+      const newParts = presetParts.map(({ part, stockPart }) => ({
+        name: stockPart!.name,
+        partNumber: stockPart!.partNumber || '',
         quantity: part.quantity,
-        unit: part.unit ?? null,
-        category: part.category ?? null,
+        unit: stockPart!.unit ?? null,
+        category: stockPart!.category ?? null,
         unitPrice: part.unitPrice,
         total: lineTotal(part.quantity, part.unitPrice),
-        unitCost: 0,
+        unitCost: stockPart!.unitCost,
         markupPercent: 0,
-        inventoryPartId: part.inventoryPartId || '',
+        inventoryPartId: stockPart!.id,
         showInPdf: true,
       }))
       formState.dirtySetPartItems((prev) => [...newParts, ...prev])

@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Fatura kilitli, düzenleme kapalı"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Ödemeler",
     "markUnpaid": "Ödenmedi Olarak İşaretle",
     "markPaid": "Ödendi Olarak İşaretle",

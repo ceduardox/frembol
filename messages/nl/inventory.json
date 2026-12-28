@@ -161,7 +161,9 @@
       "service_record_deleted": "Werkorder verwijderd",
       "quote_conversion": "Offerte omgezet",
       "manual_adjustment": "Handmatige aanpassing",
-      "bulk_markup": "Bulkopslag"
+      "bulk_markup": "Bulkopslag",
+      "purchase": "Inventory purchase",
+      "purchase_void": "Purchase void"
     },
     "backToInventory": "Voorraad",
     "reason": "Reden",

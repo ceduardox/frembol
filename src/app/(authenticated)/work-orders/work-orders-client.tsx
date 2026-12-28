@@ -185,6 +185,8 @@ export function WorkOrdersClient({
   search,
   statusFilter,
   dueFilter = '',
+  fromFilter = '',
+  toFilter = '',
   columns: initialColumns,
   sortBy,
   sortOrder,
@@ -199,6 +201,8 @@ export function WorkOrdersClient({
   statusFilter: string
   /** 'today' while the list is showing only what is due today. */
   dueFilter?: string
+  fromFilter?: string
+  toFilter?: string
   /** Optional columns this browser keeps on; see lib/list-columns.ts. */
   columns: string[]
   sortBy: string
@@ -236,6 +240,7 @@ export function WorkOrdersClient({
   ).length
   const t = useTranslations('workOrders.list')
   const tBilling = useTranslations('billing.history')
+  const tDates = useTranslations('expenses')
   const paymentLabel = (value: WorkOrder['paymentStatus']) =>
     value === 'paid'
       ? tBilling('statusPaid')
@@ -249,6 +254,10 @@ export function WorkOrdersClient({
         ? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
         : 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300'
   const [navigatingId, setNavigatingId] = useState<string | null>(null)
+  const [fromValue, setFromValue] = useState(fromFilter)
+  const [toValue, setToValue] = useState(toFilter)
+  useEffect(() => setFromValue(fromFilter), [fromFilter])
+  useEffect(() => setToValue(toFilter), [toFilter])
   const [showPicker, setShowPicker] = useState(false)
   const [pickerStep, setPickerStep] = useState<'select' | 'sale'>('select')
   const [pickerMode, setPickerMode] = useState<'default' | 'brakes'>('default')
@@ -365,8 +374,16 @@ export function WorkOrdersClient({
     }
   }
 
+  const handleDateChange = (field: 'from' | 'to', value: string) => {
+    const nextFrom = field === 'from' ? value : fromValue
+    const nextTo = field === 'to' ? value : toValue
+    if (field === 'from') setFromValue(value)
+    else setToValue(value)
+    navigate({ from: nextFrom || undefined, to: nextTo || undefined })
+  }
+
   const emptyState = (bare: boolean) =>
-    search ? (
+    search || fromFilter || toFilter ? (
       <p className="p-8 text-center text-sm text-muted-foreground">{t('empty')}</p>
     ) : (
       <ListEmpty
@@ -424,9 +441,9 @@ export function WorkOrdersClient({
       </div>
 
       {/* Toolbar */}
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <div className="flex flex-1 items-center gap-2">
-          <form onSubmit={handleSearch} className="relative flex-1 sm:max-w-sm">
+      <div className="flex shrink-0 flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-2 md:flex-1">
+          <form onSubmit={handleSearch} className="relative min-w-0 flex-1 md:max-w-sm">
             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t('searchPlaceholder')}
@@ -437,48 +454,83 @@ export function WorkOrdersClient({
             />
           </form>
           {isPending && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+          {newWorkOptions.length > 0 && (
             <Button
-              variant="outline"
               size="sm"
-              className="hidden h-9 shrink-0 md:inline-flex md:h-8"
-              aria-label={t('columns.label')}
+              onClick={openNewWork}
+              aria-label={t('newWorkOrder')}
+              title={t('newWorkOrder')}
+              className="h-9 w-9 shrink-0 rounded-lg p-0 md:hidden"
             >
-              <SlidersHorizontal className="h-4 w-4 sm:mr-1 sm:h-3.5 sm:w-3.5" />
-              <span className="hidden sm:inline">{t('columns.label')}</span>
+              <Plus className="h-4 w-4" />
             </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuLabel>{t('columns.label')}</DropdownMenuLabel>
-            {(Object.keys(WORK_ORDER_COLUMNS) as WorkOrderColumn[]).map((column) => (
-              <DropdownMenuCheckboxItem
-                key={column}
-                checked={shows(column)}
-                // A filter by the promise turns the column on for as long as
-                // it lasts, without rewriting what this browser keeps.
-                disabled={column === 'promised' && dueToday}
-                onCheckedChange={(on) => toggle(column, on)}
-                onSelect={(event) => event.preventDefault()}
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+          <div className="flex flex-1 items-center gap-1.5 sm:flex-none">
+            <span className="text-xs font-medium text-muted-foreground">{tDates('from')}</span>
+            <Input
+              type="date"
+              value={fromValue}
+              onChange={(e) => handleDateChange('from', e.target.value)}
+              aria-label={tDates('from')}
+              title={tDates('from')}
+              className="h-9 w-full min-w-0 flex-1 text-xs sm:w-[132px] sm:flex-none"
+            />
+          </div>
+          <div className="flex flex-1 items-center gap-1.5 sm:flex-none">
+            <span className="text-xs font-medium text-muted-foreground">{tDates('to')}</span>
+            <Input
+              type="date"
+              value={toValue}
+              onChange={(e) => handleDateChange('to', e.target.value)}
+              aria-label={tDates('to')}
+              title={tDates('to')}
+              className="h-9 w-full min-w-0 flex-1 text-xs sm:w-[132px] sm:flex-none"
+            />
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="hidden h-9 shrink-0 md:inline-flex md:h-8"
+                aria-label={t('columns.label')}
               >
-                {t(`table.${column}`)}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {newWorkOptions.length > 0 && (
-          <Button
-            size="sm"
-            onClick={openNewWork}
-            aria-label={t('newWorkOrder')}
-            title={t('newWorkOrder')}
-            className="h-9 w-9 shrink-0 p-0 sm:w-auto sm:px-3 md:h-8"
-          >
-            <Plus className="h-4 w-4 sm:mr-1 sm:h-3.5 sm:w-3.5" />
-            <span className="hidden sm:inline">{t('newWorkOrder')}</span>
-          </Button>
-        )}
+                <SlidersHorizontal className="h-4 w-4 sm:mr-1 sm:h-3.5 sm:w-3.5" />
+                <span className="hidden lg:inline">{t('columns.label')}</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuLabel>{t('columns.label')}</DropdownMenuLabel>
+              {(Object.keys(WORK_ORDER_COLUMNS) as WorkOrderColumn[]).map((column) => (
+                <DropdownMenuCheckboxItem
+                  key={column}
+                  checked={shows(column)}
+                  // A filter by the promise turns the column on for as long as
+                  // it lasts, without rewriting what this browser keeps.
+                  disabled={column === 'promised' && dueToday}
+                  onCheckedChange={(on) => toggle(column, on)}
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  {t(`table.${column}`)}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {newWorkOptions.length > 0 && (
+            <Button
+              size="sm"
+              onClick={openNewWork}
+              aria-label={t('newWorkOrder')}
+              title={t('newWorkOrder')}
+              className="hidden h-9 shrink-0 md:inline-flex md:h-8 md:px-3"
+            >
+              <Plus className="mr-1 h-4 w-4 md:h-3.5 md:w-3.5" />
+              <span>{t('newWorkOrder')}</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Card list (phones + small tablets) - only this scrolls */}

@@ -9,6 +9,7 @@ import {
   adjustStockSchema,
 } from '../Schema/inventorySchema'
 import { onInventoryChanged } from '../Lib/onInventoryChanged'
+import { recordAbsoluteStockChange } from '../Lib/reconcileStock'
 import { Prisma } from '@/generated/prisma/client'
 import { z } from 'zod'
 import { releaseFiles, parseStoredFileUrl } from '@/lib/files/manager'
@@ -202,7 +203,7 @@ export async function updateInventoryPart(input: unknown) {
     async ({ userId, organizationId }) => {
       const data = updateInventoryPartSchema.parse(input)
       assertOwnUploads(data, organizationId)
-      const { id, gallery: galleryData, ...updateData } = data
+      const { id, gallery: galleryData, quantity: _quantity, ...updateData } = data
 
       // The part has to be this workshop's before its gallery is touched: the
       // gallery rows are keyed by the part alone.
@@ -355,17 +356,25 @@ export async function adjustInventoryStock(input: unknown) {
   return withAuth(
     async ({ userId, organizationId }) => {
       const { id, adjustment } = adjustStockSchema.parse(input)
-      const part = await db.inventoryPart.findFirst({
-        where: { id, organizationId },
-      })
-      if (!part) throw new Error('Part not found')
+      let newQuantity = 0
 
-      const newQuantity = part.quantity + adjustment
-      if (newQuantity < 0) throw new Error('Insufficient stock')
+      await db.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<{ quantity: number }[]>(Prisma.sql`
+          SELECT quantity FROM "public"."inventory_parts"
+          WHERE id = ${id} AND "organizationId" = ${organizationId}
+          FOR UPDATE
+        `)
+        const part = locked[0]
+        if (!part) throw new Error('Part not found')
 
-      await db.inventoryPart.updateMany({
-        where: { id, organizationId },
-        data: { quantity: newQuantity },
+        newQuantity = Number(part.quantity) + adjustment
+        if (newQuantity < 0) throw new Error('Insufficient stock')
+
+        const changed = await recordAbsoluteStockChange(tx, organizationId, id, newQuantity, {
+          reason: 'manual_adjustment',
+          userId,
+        })
+        if (!changed) throw new Error('Part not found')
       })
       await onInventoryChanged(organizationId)
       return { quantity: newQuantity }

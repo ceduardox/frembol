@@ -14,7 +14,7 @@ function atLocalNoon(value: string, timeZone: string) {
   return date
 }
 
-export async function getExpenses(input?: { from?: string; to?: string }) {
+export async function getExpenses(input?: { from?: string; to?: string; spentBy?: string }) {
   return withAuth(
     async ({ organizationId }) => {
       const timeZone = await workshopTimeZone(organizationId)
@@ -25,15 +25,42 @@ export async function getExpenses(input?: { from?: string; to?: string }) {
               end: new Date(),
             })
           : null
+      const person = input?.spentBy?.trim()
+      const where = {
+        organizationId,
+        kind: 'operating',
+        status: 'posted',
+        ...(range ? { date: { gte: range.gte, lt: range.lt } } : {}),
+        ...(person
+          ? { spentBy: { equals: person, mode: 'insensitive' as const } }
+          : {}),
+      }
 
-      const expenses = await db.expense.findMany({
-        where: {
-          organizationId,
-          ...(range ? { date: { gte: range.gte, lt: range.lt } } : {}),
-        },
-        orderBy: { date: 'desc' },
-        take: 500,
-      })
+      const [expenses, totalAgg, spentByRows] = await Promise.all([
+        db.expense.findMany({
+          where,
+          orderBy: { date: 'desc' },
+          take: 500,
+        }),
+        db.expense.aggregate({ where, _sum: { amount: true } }),
+        db.expense.findMany({
+          where: {
+            organizationId,
+            kind: { in: ['operating', 'inventory_purchase'] },
+            status: 'posted',
+            spentBy: { not: null },
+          },
+          select: { spentBy: true },
+          distinct: ['spentBy'],
+        }),
+      ])
+      const spentByOptions = [
+        ...new Set(
+          spentByRows
+            .map((row) => row.spentBy?.trim())
+            .filter((name): name is string => Boolean(name))
+        ),
+      ].sort((a, b) => a.localeCompare(b))
 
       return {
         expenses: expenses.map((expense) => ({
@@ -46,7 +73,8 @@ export async function getExpenses(input?: { from?: string; to?: string }) {
           spentBy: expense.spentBy,
           receiptUrl: expense.receiptUrl,
         })),
-        total: expenses.reduce((sum, expense) => sum + expense.amount, 0),
+        total: totalAgg._sum.amount ?? 0,
+        spentByOptions,
       }
     },
     {
@@ -64,7 +92,7 @@ export async function createExpense(input: unknown) {
         data: {
           organizationId,
           createdById: userId,
-          category: data.category,
+          category: data.category || 'other',
           description: data.description || null,
           amount: data.amount,
           date: atLocalNoon(data.date, await workshopTimeZone(organizationId)),
@@ -94,9 +122,12 @@ export async function updateExpense(input: unknown) {
 
       const existing = await db.expense.findFirst({
         where: { id: data.id, organizationId },
-        select: { id: true },
+        select: { id: true, kind: true },
       })
       if (!existing) throw new Error('Expense not found')
+      if (existing.kind !== 'operating') {
+        throw new Error('Las compras de inventario no se editan; solo se pueden anular.')
+      }
 
       await db.expense.update({
         where: { id: data.id },
@@ -132,9 +163,12 @@ export async function deleteExpense(id: string) {
     async ({ organizationId }) => {
       const existing = await db.expense.findFirst({
         where: { id, organizationId },
-        select: { id: true },
+        select: { id: true, kind: true },
       })
       if (!existing) throw new Error('Expense not found')
+      if (existing.kind !== 'operating') {
+        throw new Error('Las compras de inventario no se eliminan; solo se pueden anular.')
+      }
 
       await db.expense.delete({ where: { id } })
       revalidatePath('/expenses')

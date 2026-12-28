@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Счёт заблокирован, редактирование отключено"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Платежи",
     "markUnpaid": "Отметить как неоплаченный",
     "markPaid": "Отметить как оплаченный",

@@ -265,14 +265,36 @@ describe('createServiceRecord — parts and inventory', () => {
         servicePart: { createMany: mockPartCreateMany },
         serviceLabor: { createMany: vi.fn() },
         serviceAttachment: { createMany: vi.fn() },
-        inventoryPart: { findFirst: vi.fn(), update: vi.fn() },
+        inventoryPart: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: 'inv-1',
+            name: 'Brake Pads',
+            partNumber: null,
+            unit: null,
+            category: null,
+            unitCost: 30,
+            quantity: 10,
+            organizationId: ORG,
+          }),
+          update: vi.fn(),
+        },
+        stockMovement: { createMany: vi.fn() },
+        $queryRaw: vi.fn().mockResolvedValue([{ quantity: 8 }]),
       })
     )
 
     await createServiceRecord({
       vehicleId: VEHICLE_ID,
       title: 'Brake Job',
-      partItems: [{ name: 'Brake Pads', quantity: 2, unitPrice: 45, total: 90 }],
+      partItems: [
+        {
+          name: 'Brake Pads',
+          quantity: 2,
+          unitPrice: 45,
+          total: 90,
+          inventoryPartId: 'inv-1',
+        },
+      ],
       subtotal: 90,
       taxRate: 0,
       taxAmount: 0,

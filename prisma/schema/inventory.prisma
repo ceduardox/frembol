@@ -88,8 +88,9 @@ model InventoryPart {
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  gallery   StoredImage[]   @relation("InventoryPartImages")
-  movements StockMovement[]
+  gallery     StoredImage[]  @relation("InventoryPartImages")
+  movements   StockMovement[]
+  expenseItems ExpenseItem[]
 
   @@unique([organizationId, barcode])
   @@index([organizationId])
@@ -117,6 +118,12 @@ model StockMovement {
   inventoryPartId String
   inventoryPart   InventoryPart @relation(fields: [inventoryPartId], references: [id], onDelete: Cascade)
 
+  /// The inventory purchase that caused this movement, when applicable.
+  expenseId String?
+  expense   Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  unitCostBefore Float?
+  unitCostAfter  Float?
+
   /// The job the part was used on. Kept on SetNull so history survives
   /// deletion of the service record — "where was this used" outlives the job.
   serviceRecordId String?
@@ -137,6 +144,7 @@ model StockMovement {
   @@index([inventoryPartId, createdAt(sort: Desc)])
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([serviceRecordId])
+  @@index([expenseId])
   @@map("stock_movements")
 }
 

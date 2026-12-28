@@ -9,9 +9,18 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Table2,
   TrendingUp,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { DataTablePagination } from '@/components/data-table-pagination'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -40,6 +49,7 @@ import { formatQuantity } from '@/lib/format-quantity'
 import { cn } from '@/lib/utils'
 import { getPaymentRecipients } from '@/features/payments/Actions/paymentRecipientActions'
 import { getExpenses } from '@/features/expenses/Actions/expenseActions'
+import { getInventoryPurchases } from '@/features/expenses/Actions/purchaseActions'
 import {
   getJobProfitReport,
   type JobProfitRow,
@@ -53,6 +63,17 @@ import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
 import { addDaysIso, todayIso } from '@/features/salaries/Lib/salaryPeriod'
 
 type StatusFilter = 'all' | 'pending' | 'partial' | 'paid'
+
+type PeriodPurchase = {
+  id: string
+  status: string
+  date: string
+  amount: number
+  supplier: string | null
+  documentNumber: string | null
+  spentBy: string | null
+  items: { name: string; quantity: number }[]
+}
 
 type PeriodExpense = {
   id: string
@@ -134,7 +155,9 @@ export function ProfitPlanillaClient({
   const [configuredRecipients, setConfiguredRecipients] = useState<string[]>([])
   const [periodExpenses, setPeriodExpenses] = useState<PeriodExpense[]>([])
   const [periodExpensesTotal, setPeriodExpensesTotal] = useState(0)
+  const [periodPurchases, setPeriodPurchases] = useState<PeriodPurchase[]>([])
   const [expenseDialog, setExpenseDialog] = useState<'materials' | 'operating' | null>(null)
+  const [showJobUtility, setShowJobUtility] = useState(false)
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
@@ -194,16 +217,26 @@ export function ProfitPlanillaClient({
   const load = useCallback(
     async (from: string, to: string) => {
       setLoading(true)
-      const [jobsResult, recipientsResult, expensesResult] = await Promise.all([
-        getJobProfitReport({ startDate: from, endDate: to }),
-        getPaymentRecipients().catch(() => ({ success: false as const, data: [] })),
-        getExpenses({ from, to }).catch(() => ({ success: false as const, data: null })),
-      ])
+      const [jobsResult, recipientsResult, expensesResult, purchasesResult] =
+        await Promise.all([
+          getJobProfitReport({ startDate: from, endDate: to }),
+          getPaymentRecipients().catch(() => ({ success: false as const, data: [] })),
+          getExpenses({ from, to }).catch(() => ({ success: false as const, data: null })),
+          getInventoryPurchases({ from, to }).catch(() => ({
+            success: false as const,
+            data: null,
+          })),
+        ])
       setPeriodExpensesTotal(
         expensesResult.success && expensesResult.data ? expensesResult.data.total : 0
       )
       setPeriodExpenses(
         expensesResult.success && expensesResult.data ? expensesResult.data.expenses : []
+      )
+      setPeriodPurchases(
+        purchasesResult.success && purchasesResult.data
+          ? (purchasesResult.data.purchases as PeriodPurchase[])
+          : []
       )
       if (jobsResult.success && jobsResult.data) setJobs(jobsResult.data.rows)
       setConfiguredRecipients(
@@ -243,14 +276,17 @@ export function ProfitPlanillaClient({
     { key: 'filterMonth', from: `${today.slice(0, 7)}-01`, to: today },
   ]
 
-  const model = useMemo(() => {
+  const filteredJobs = useMemo(() => {
     const search = query.trim().toLowerCase()
-    const filtered = jobs.filter((job) => {
+    return jobs.filter((job) => {
       if (!matchesQuery(job, search)) return false
       if (statusFilter !== 'all' && getStatusTone(job) !== statusFilter) return false
       return true
     })
-    return buildPlanillaModel(filtered, {
+  }, [jobs, query, statusFilter])
+
+  const model = useMemo(() => {
+    return buildPlanillaModel(filteredJobs, {
       configuredRecipients,
       unassignedLabel: t('unassigned'),
       money,
@@ -266,36 +302,87 @@ export function ProfitPlanillaClient({
         description: expense.description ?? '',
         spentBy: expense.spentBy ?? '',
         amount: expense.amount,
+        kind: 'operating' as const,
       })),
+      purchases: periodPurchases
+        .filter((purchase) => purchase.status === 'posted')
+        .map((purchase) => ({
+          date: purchase.date.slice(0, 10),
+          category: t('inventoryPurchases'),
+          description: [
+            purchase.supplier,
+            purchase.documentNumber,
+            purchase.items.map((item) => `${item.name} ×${item.quantity}`).join(', '),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          spentBy: purchase.spentBy ?? '',
+          amount: purchase.amount,
+          kind: 'inventory' as const,
+        })),
     })
   }, [
-    jobs,
+    filteredJobs,
     configuredRecipients,
-    query,
-    statusFilter,
     money,
     dateLabel,
     dayLabel,
     t,
     periodExpensesTotal,
     periodExpenses,
+    periodPurchases,
   ])
+
+  const jobUtilityRows = useMemo(
+    () =>
+      filteredJobs.map((job) => {
+        const visibleParts = job.parts.filter((part) => part.showInPdf !== false)
+        const partsCharged = visibleParts.reduce(
+          (sum, part) => sum + (part.revenue ?? part.total),
+          0
+        )
+        const materialsCost = visibleParts.reduce(
+          (sum, part) => sum + part.unitCost * part.quantity,
+          0
+        )
+        return {
+          id: job.id,
+          date: job.date,
+          orderNumber: job.orderNumber,
+          customer: job.customer || '-',
+          labor: job.laborAmount,
+          partsCharged,
+          materialsCost,
+          utility: job.laborAmount + partsCharged - materialsCost,
+        }
+      }),
+    [filteredJobs]
+  )
+  const jobUtilityTotal = jobUtilityRows.reduce(
+    (sum, row) => ({
+      labor: sum.labor + row.labor,
+      partsCharged: sum.partsCharged + row.partsCharged,
+      materialsCost: sum.materialsCost + row.materialsCost,
+      utility: sum.utility + row.utility,
+    }),
+    { labor: 0, partsCharged: 0, materialsCost: 0, utility: 0 }
+  )
 
   const materialExpenses = useMemo(
     () =>
-      jobs.flatMap((job) =>
+      filteredJobs.flatMap((job) =>
         job.parts
           .filter((part) => part.showInPdf !== false && part.unitCost * part.quantity > 0)
           .map((part, index) => ({
             id: `${job.id}-material-${index}`,
             date: job.date,
             category: t('materials'),
-            description: `${part.name} ×${formatQuantity(part.quantity)}`,
+            description: `${part.name} · ${formatQuantity(part.quantity)}`,
             paymentMethod: null as string | null,
             amount: part.unitCost * part.quantity,
           }))
       ),
-    [jobs, t]
+    [filteredJobs, t]
   )
 
   const baseColumns: Column[] = [
@@ -424,6 +511,10 @@ export function ProfitPlanillaClient({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowJobUtility(true)}>
+            <Table2 className="mr-1 h-4 w-4" />
+            {t('jobUtilityTitle')}
+          </Button>
           <Button variant="outline" size="sm" asChild>
             <a href={`/api/protected/reports/profit-pdf${pdfQuery}`} target="_blank" rel="noreferrer">
               <Download className="mr-1 h-4 w-4" />
@@ -615,16 +706,15 @@ export function ProfitPlanillaClient({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <SummaryMetric
           label={t('utility')}
           value={model.totals.utility}
           tone={model.totals.utility.trim().startsWith('-') ? 'rose' : 'emerald'}
         />
         <SummaryMetric
-          label={t('materialsExpenses')}
+          label={t('materialUsed')}
           value={model.totals.materialsCost}
-          tone="rose"
           onClick={() => setExpenseDialog('materials')}
           action={t('viewDetail')}
         />
@@ -634,6 +724,10 @@ export function ProfitPlanillaClient({
           tone="rose"
           onClick={() => setExpenseDialog('operating')}
           action={t('viewDetail')}
+        />
+        <SummaryMetric
+          label={t('inventoryPurchases')}
+          value={model.totals.inventoryPurchases}
         />
         <SummaryMetric label={t('workAmount')} value={model.totals.amount} />
       </div>
@@ -939,7 +1033,7 @@ export function ProfitPlanillaClient({
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {expenseDialog === 'materials' ? t('materialsExpenses') : t('operatingExpenses')}
+              {expenseDialog === 'materials' ? t('materialUsed') : t('operatingExpenses')}
             </DialogTitle>
             <DialogDescription>{t('expenseDetailDescription')}</DialogDescription>
           </DialogHeader>
@@ -1005,6 +1099,79 @@ export function ProfitPlanillaClient({
                 : model.totals.routeExpenses}
             </span>
             <Button variant="outline" onClick={() => setExpenseDialog(null)}>
+              {t('cancel')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showJobUtility} onOpenChange={setShowJobUtility}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>{t('jobUtilityTitle')}</DialogTitle>
+            <DialogDescription>{t('jobUtilityNote')}</DialogDescription>
+          </DialogHeader>
+          <div className="overflow-hidden rounded-lg border">
+            <Table className="text-xs">
+              <TableHeader className="bg-muted/40">
+                <TableRow>
+                  <TableHead className="px-3 py-2">{t('date')}</TableHead>
+                  <TableHead className="px-3 py-2">{t('orderNumber')}</TableHead>
+                  <TableHead className="px-3 py-2">{t('customer')}</TableHead>
+                  <TableHead className="px-3 py-2 text-right">{t('planillaPu')}</TableHead>
+                  <TableHead className="px-3 py-2 text-right">{t('planillaPm')}</TableHead>
+                  <TableHead className="px-3 py-2 text-right">{t('materialUsed')}</TableHead>
+                  <TableHead className="px-3 py-2 text-right">{t('jobUtility')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {jobUtilityRows.map((row) => (
+                  <TableRow key={row.id} className="border-t">
+                    <TableCell className="px-3 py-2 whitespace-nowrap">{row.date}</TableCell>
+                    <TableCell className="px-3 py-2 font-mono whitespace-nowrap">
+                      {row.orderNumber}
+                    </TableCell>
+                    <TableCell className="max-w-[180px] truncate px-3 py-2">
+                      {row.customer}
+                    </TableCell>
+                    <TableCell className="px-3 py-2 text-right tabular-nums">
+                      {money(row.labor)}
+                    </TableCell>
+                    <TableCell className="px-3 py-2 text-right tabular-nums">
+                      {money(row.partsCharged)}
+                    </TableCell>
+                    <TableCell className="px-3 py-2 text-right tabular-nums text-muted-foreground">
+                      {money(row.materialsCost)}
+                    </TableCell>
+                    <TableCell className="px-3 py-2 text-right font-semibold tabular-nums">
+                      {money(row.utility)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <tfoot>
+                <TableRow className="border-t-2 bg-muted/50 font-semibold">
+                  <TableCell className="px-3 py-2" colSpan={3}>
+                    {t('totals')}
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-right tabular-nums">
+                    {money(jobUtilityTotal.labor)}
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-right tabular-nums">
+                    {money(jobUtilityTotal.partsCharged)}
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-right tabular-nums">
+                    {money(jobUtilityTotal.materialsCost)}
+                  </TableCell>
+                  <TableCell className="px-3 py-2 text-right tabular-nums">
+                    {money(jobUtilityTotal.utility)}
+                  </TableCell>
+                </TableRow>
+              </tfoot>
+            </Table>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowJobUtility(false)}>
               {t('cancel')}
             </Button>
           </DialogFooter>

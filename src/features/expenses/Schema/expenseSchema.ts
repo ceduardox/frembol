@@ -14,7 +14,7 @@ export const expenseCategories = [
 export type ExpenseCategory = string
 
 export const createExpenseSchema = z.object({
-  category: z.string().trim().min(1).max(80).default('other'),
+  category: z.string().trim().min(1).max(80).optional(),
   description: z.string().trim().max(300).optional(),
   amount: z.coerce.number().positive('Amount must be greater than zero'),
   date: z.string().min(1),

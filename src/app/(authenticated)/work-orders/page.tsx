@@ -26,9 +26,13 @@ export default async function WorkOrdersPage({
     sortOrder?: string
     /** 'today': only what is promised to a customer by the end of today. */
     due?: string
+    from?: string
+    to?: string
   }>
 }) {
   const params = await searchParams
+  const fromFilter = /^\d{4}-\d{2}-\d{2}$/.test(params.from ?? '') ? (params.from as string) : ''
+  const toFilter = /^\d{4}-\d{2}-\d{2}$/.test(params.to ?? '') ? (params.to as string) : ''
   const sort = await resolveListSort('workOrders', params, {
     sortBy: 'serviceDate',
     sortOrder: 'desc',
@@ -43,6 +47,8 @@ export default async function WorkOrdersPage({
       sortBy: sort.sortBy,
       sortOrder: sort.sortOrder,
       due: params.due,
+      from: fromFilter || undefined,
+      to: toFilter || undefined,
     }),
     getDisplaySettings([SETTING_KEYS.CURRENCY_CODE]),
     getVehicles(),
@@ -92,6 +98,8 @@ export default async function WorkOrdersPage({
           search={params.search || ''}
           statusFilter={params.status || 'all'}
           dueFilter={params.due === 'today' ? 'today' : ''}
+          fromFilter={fromFilter}
+          toFilter={toFilter}
           columns={columns}
           sortBy={sort.sortBy || ''}
           sortOrder={sort.sortOrder}

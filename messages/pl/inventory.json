@@ -161,7 +161,9 @@
       "service_record_deleted": "Zlecenie usunięte",
       "quote_conversion": "Wycena przekształcona",
       "manual_adjustment": "Korekta ręczna",
-      "bulk_markup": "Marża zbiorcza"
+      "bulk_markup": "Marża zbiorcza",
+      "purchase": "Inventory purchase",
+      "purchase_void": "Purchase void"
     },
     "backToInventory": "Magazyn",
     "reason": "Powód",

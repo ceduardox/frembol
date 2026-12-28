@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Låst faktura, redigering er deaktivert"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Betalinger",
     "markUnpaid": "Merk som ubetalt",
     "markPaid": "Merk som betalt",

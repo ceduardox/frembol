@@ -17,51 +17,59 @@ interface BillingSummary {
 
 async function getBillingSummary(
   organizationId: string,
-  jobKind?: string
+  filters: Prisma.Sql,
+  statusCondition: Prisma.Sql,
+  deliveryCondition: Prisma.Sql
 ): Promise<BillingSummary> {
-  const kindCondition = jobKind ? Prisma.sql`AND sr."jobKind" = ${jobKind}` : Prisma.empty
-  const rows = await db.$queryRaw<
-    {
-      total_revenue: number
-      total_paid: number
-      paid_count: bigint
-      unpaid_count: bigint
-      partial_count: bigint
-    }[]
-  >(Prisma.sql`
+  const baseSub = Prisma.sql`
     SELECT
-      COALESCE(SUM(CASE WHEN sub.total > 0 THEN sub.total ELSE sub.cost END), 0) AS total_revenue,
-      COALESCE(SUM(sub.paid), 0) AS total_paid,
-      COUNT(*) FILTER (WHERE sub."manuallyPaid" = true OR (sub.paid >= (CASE WHEN sub.total > 0 THEN sub.total ELSE sub.cost END) AND (CASE WHEN sub.total > 0 THEN sub.total ELSE sub.cost END) > 0)) AS paid_count,
-      COUNT(*) FILTER (WHERE sub."manuallyPaid" = false AND sub.paid > 0 AND sub.paid < (CASE WHEN sub.total > 0 THEN sub.total ELSE sub.cost END)) AS partial_count,
-      COUNT(*) FILTER (WHERE sub."manuallyPaid" = false AND sub.paid = 0) AS unpaid_count
-    FROM (
+      sr.id,
+      sr."manuallyPaid" AS manually_paid,
+      CASE WHEN sr."totalAmount" > 0 THEN sr."totalAmount" ELSE sr.cost END AS effective_total,
+      CASE WHEN sr."manuallyPaid" = true
+        THEN CASE WHEN sr."totalAmount" > 0 THEN sr."totalAmount" ELSE sr.cost END
+        ELSE COALESCE((SELECT SUM(p.amount) FROM "public"."payments" p WHERE p."serviceRecordId" = sr.id), 0)
+      END AS paid_amount,
+      sr."sentAt" AS sent_at,
+      sr."viewCount" AS view_count
+    FROM "public"."service_records" sr
+    LEFT JOIN "public"."vehicles" v ON v.id = sr."vehicleId"
+    LEFT JOIN "public"."customers" c ON c.id = COALESCE(sr."customerId", v."customerId")
+    WHERE sr."organizationId" = ${organizationId}
+    AND sr."isProforma" = false
+    ${filters}
+  `
+  const [amountRows, countRows] = await Promise.all([
+    db.$queryRaw<{ total_revenue: number; total_paid: number }[]>(Prisma.sql`
       SELECT
-        sr."totalAmount" AS total,
-        sr.cost,
-        sr."manuallyPaid",
-        CASE WHEN sr."manuallyPaid" = true
-          THEN CASE WHEN sr."totalAmount" > 0 THEN sr."totalAmount" ELSE sr.cost END
-          ELSE COALESCE((SELECT SUM(p.amount) FROM "public"."payments" p WHERE p."serviceRecordId" = sr.id), 0)
-        END AS paid
-      FROM "public"."service_records" sr
-      WHERE sr."organizationId" = ${organizationId}
-      AND sr."isProforma" = false
-      ${kindCondition}
-    ) sub
-  `)
-
-  const row = rows[0]
-  const totalRevenue = Number(row?.total_revenue ?? 0)
-  const totalPaid = Number(row?.total_paid ?? 0)
+        COALESCE(SUM(sub.effective_total), 0) AS total_revenue,
+        COALESCE(SUM(sub.paid_amount), 0) AS total_paid
+      FROM (${baseSub}) sub
+      WHERE 1=1 ${statusCondition} ${deliveryCondition}
+    `),
+    db.$queryRaw<
+      { paid_count: bigint; unpaid_count: bigint; partial_count: bigint }[]
+    >(Prisma.sql`
+      SELECT
+        COUNT(*) FILTER (WHERE sub.manually_paid = true OR (sub.paid_amount >= sub.effective_total AND sub.effective_total > 0)) AS paid_count,
+        COUNT(*) FILTER (WHERE sub.manually_paid = false AND sub.paid_amount > 0 AND sub.paid_amount < sub.effective_total) AS partial_count,
+        COUNT(*) FILTER (WHERE sub.manually_paid = false AND sub.paid_amount = 0) AS unpaid_count
+      FROM (${baseSub}) sub
+      WHERE 1=1 ${deliveryCondition}
+    `),
+  ])
+  const amountRow = amountRows[0]
+  const countRow = countRows[0]
+  const totalRevenue = Number(amountRow?.total_revenue ?? 0)
+  const totalPaid = Number(amountRow?.total_paid ?? 0)
 
   return {
     totalRevenue,
     totalPaid,
     outstanding: totalRevenue - totalPaid,
-    paidCount: Number(row?.paid_count ?? 0),
-    unpaidCount: Number(row?.unpaid_count ?? 0),
-    partialCount: Number(row?.partial_count ?? 0),
+    paidCount: Number(countRow?.paid_count ?? 0),
+    unpaidCount: Number(countRow?.unpaid_count ?? 0),
+    partialCount: Number(countRow?.partial_count ?? 0),
   }
 }
 
@@ -89,8 +97,6 @@ export async function getBillingHistory(params: {
       const page = params.page || 1
       const pageSize = params.pageSize || 20
       const skip = (page - 1) * pageSize
-
-      const summary = await getBillingSummary(organizationId, params.jobKind)
 
       // Raw SQL for every path: payment status and effective total are computed
       // values, and the displayed date is COALESCE(invoiceDate, startDateTime,
@@ -157,6 +163,13 @@ export async function getBillingHistory(params: {
           params.delivery === 'unviewed'
             ? Prisma.sql`AND sent_at IS NOT NULL AND view_count = 0`
             : Prisma.empty
+
+        const summary = await getBillingSummary(
+          organizationId,
+          Prisma.sql`${searchCondition} ${fromCondition} ${toCondition} ${unassignedCondition} ${completedCondition} ${kindCondition}`,
+          statusCondition,
+          deliveryCondition
+        )
 
         const countRows = await db.$queryRaw<{ cnt: bigint }[]>(Prisma.sql`
         SELECT COUNT(*) AS cnt FROM (

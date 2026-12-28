@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Fattura bloccata, modifica disattivata"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Pagamenti",
     "markUnpaid": "Contrassegna come Non Pagato",
     "markPaid": "Contrassegna come Pagato",

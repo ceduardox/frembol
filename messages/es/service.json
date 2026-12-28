@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Factura bloqueada, edición desactivada"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no se registran pagos ni se suma en reportes hasta convertirla en orden de trabajo.",
     "title": "Pagos",
     "markUnpaid": "Marcar como Sin Pagar",
     "markPaid": "Marcar como Pagado",

@@ -126,10 +126,7 @@ export function PartNameSuggestions({
     }
   }, [suggestions.length, dismissed])
 
-  // An exact name hit means the row already holds that part; nothing to offer.
-  const alreadyExact = suggestions.length === 1 && suggestions[0].name.toLowerCase() === trimmed
-
-  if (dismissed || alreadyExact || suggestions.length === 0) return null
+  if (dismissed || suggestions.length === 0) return null
 
   const priceOf = (part: PartSuggestion) =>
     resolvePartPrice(part, { defaultMarkupPercent, markupAppliesToInventory }).unitPrice

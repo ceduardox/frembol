@@ -113,6 +113,10 @@ export function PartDetailClient({
         return t('history.reasons.manual_adjustment')
       case 'bulk_markup':
         return t('history.reasons.bulk_markup')
+      case 'purchase':
+        return t('history.reasons.purchase')
+      case 'purchase_void':
+        return t('history.reasons.purchase_void')
       default:
         // A row written by a newer build may carry a reason this one has no
         // translation for; show the raw value rather than an empty cell.

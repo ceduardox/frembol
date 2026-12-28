@@ -161,7 +161,9 @@
       "service_record_deleted": "Ordre supprimé",
       "quote_conversion": "Devis converti",
       "manual_adjustment": "Ajustement manuel",
-      "bulk_markup": "Marge en masse"
+      "bulk_markup": "Marge en masse",
+      "purchase": "Inventory purchase",
+      "purchase_void": "Purchase void"
     },
     "backToInventory": "Inventaire",
     "reason": "Motif",

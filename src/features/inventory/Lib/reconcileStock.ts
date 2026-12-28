@@ -21,6 +21,8 @@ export type StockMovementReason =
   | 'quote_conversion'
   | 'manual_adjustment'
   | 'bulk_markup'
+  | 'purchase'
+  | 'purchase_void'
 
 /**
  * Provenance recorded alongside every movement, so the ledger can answer

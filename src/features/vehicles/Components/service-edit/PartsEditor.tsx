@@ -28,7 +28,7 @@ import { useFormatCurrency } from '@/components/currency-settings-context'
 import { useTranslations } from 'next-intl'
 import type { ServicePartInput } from '@/features/vehicles/Schema/serviceSchema'
 import { partRowHasContent } from '@/features/vehicles/Lib/validateServiceForm'
-import { emptyPart } from './form-types'
+
 import {
   DndContext,
   closestCenter,
@@ -166,11 +166,15 @@ function SortablePartRow({
               <span className="hidden @2xl:inline">{t('showInPdf')}</span>
               <span className="@2xl:hidden">{t('showInPdfShort')}</span>
             </label>
-            <PartReceiptButton
-              receiptUrl={part.receiptUrl}
-              onChange={(url) => updatePart(index, 'receiptUrl', url)}
-            />
-            <FieldInfo text={t('helpReceipt')} label={t('uploadReceipt')} />
+            {(!part.inventoryPartId || part.receiptUrl) && (
+              <>
+                <PartReceiptButton
+                  receiptUrl={part.receiptUrl}
+                  onChange={(url) => updatePart(index, 'receiptUrl', url)}
+                />
+                <FieldInfo text={t('helpReceipt')} label={t('uploadReceipt')} />
+              </>
+            )}
             <Button
               type="button"
               variant="ghost"
@@ -190,6 +194,7 @@ function SortablePartRow({
                 placeholder={t('partNumber')}
                 value={part.partNumber ?? ''}
                 onChange={(e) => updatePart(index, 'partNumber', e.target.value)}
+                readOnly={!!part.inventoryPartId}
                 className="h-9 text-sm placeholder:text-[11px]"
               />
             </LabeledField>
@@ -200,6 +205,7 @@ function SortablePartRow({
                 categories={categories}
                 onChange={(value) => updatePart(index, 'category', value)}
                 placeholder={t('category')}
+                disabled={!!part.inventoryPartId}
                 className="h-9 text-sm"
               />
             </LabeledField>
@@ -210,6 +216,7 @@ function SortablePartRow({
                   placeholder={t('namePlaceholder')}
                   value={part.name}
                   onChange={(e) => updatePart(index, 'name', e.target.value)}
+                  readOnly={!!part.inventoryPartId}
                   rows={1}
                   aria-invalid={nameMissing}
                   className={cn(
@@ -261,6 +268,7 @@ function SortablePartRow({
                 placeholder={t('unitCost')}
                 title={t('unitCostHint')}
                 value={part.unitCost ?? 0}
+                readOnly={!!part.inventoryPartId}
                 onChange={(e) => updatePart(index, 'unitCost', e.target.value)}
                 onBlur={(e) => updatePart(index, 'unitCost', e.target.value, { commit: true })}
                 className="h-9 text-sm placeholder:text-[11px]"
@@ -613,16 +621,12 @@ export function PartsEditor({
   )
 
   const addPartAtStart = useCallback(() => {
-    const key = `part-${keyCounterRef.current++}`
-    keysRef.current = [key, ...keysRef.current]
-    setPartItems((prev) => [emptyPart(), ...prev])
-  }, [setPartItems])
+    onOpenInventory()
+  }, [onOpenInventory])
 
   const addPartAtEnd = useCallback(() => {
-    const key = `part-${keyCounterRef.current++}`
-    keysRef.current = [...keysRef.current, key]
-    setPartItems((prev) => [...prev, emptyPart()])
-  }, [setPartItems])
+    onOpenInventory()
+  }, [onOpenInventory])
 
   const deletePart = useCallback(
     (index: number) => {

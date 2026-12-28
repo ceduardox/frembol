@@ -220,6 +220,8 @@ export interface JobProfitPart {
   unitCost: number
   unitPrice: number
   total: number
+  /** Revenue after job tax/discount, matching workAmount. */
+  revenue?: number
   inventoryPartId: string | null
   showInPdf?: boolean
 }
@@ -375,6 +377,7 @@ export async function getJobProfitReport(input: unknown) {
         parts: record.partItems.map((part) => ({
           ...part,
           total: round(part.total),
+          revenue: round(earnedLineTotal(part.total, record)),
           unitCost: round(part.unitCost),
           unitPrice: round(part.unitPrice),
         })),

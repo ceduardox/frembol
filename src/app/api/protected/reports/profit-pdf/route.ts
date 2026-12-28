@@ -9,6 +9,7 @@ import { formatCurrency, formatDateForPdf } from '@/lib/format'
 import { resolveCurrencyCode, resolveCurrencyFormat } from '@/lib/currencies'
 import { getJobProfitReport } from '@/features/salaries/Actions/profitActions'
 import { getExpenses } from '@/features/expenses/Actions/expenseActions'
+import { getInventoryPurchases } from '@/features/expenses/Actions/purchaseActions'
 import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
 import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
 import { buildPlanillaModel } from '@/features/salaries/Lib/planilla'
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
             ? 1.45
             : 1
 
-  const [settings, locale, recipientsSetting, jobsResult, expensesResult] = await Promise.all([
+  const [settings, locale, recipientsSetting, jobsResult, expensesResult, purchasesResult] = await Promise.all([
     db.appSetting.findMany({
       where: {
         organizationId: ctx.organizationId,
@@ -85,6 +86,10 @@ export async function GET(request: Request) {
     }),
     getJobProfitReport({ startDate: from, endDate: to }),
     getExpenses({ from, to }),
+    getInventoryPurchases({ from, to }).catch(() => ({
+      success: false as const,
+      data: null,
+    })),
   ])
 
   if (!jobsResult.success || !jobsResult.data) {
@@ -95,7 +100,7 @@ export async function GET(request: Request) {
   const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
   const logoFile = await loadPrintLogo(logoPath)
   const cacheKey = pdfCacheKey({
-    renderer: 'planilla-v20',
+    renderer: 'planilla-v21',
     organizationId: ctx.organizationId,
     from,
     to,
@@ -112,6 +117,10 @@ export async function GET(request: Request) {
     expenses:
       expensesResult.success && expensesResult.data
         ? { expenses: expensesResult.data.expenses, total: expensesResult.data.total }
+        : null,
+    purchases:
+      purchasesResult.success && purchasesResult.data
+        ? { purchases: purchasesResult.data.purchases, total: purchasesResult.data.total }
         : null,
     hiddenColumns,
   })
@@ -173,8 +182,28 @@ export async function GET(request: Request) {
         description: expense.description ?? '',
         spentBy: expense.spentBy ?? '',
         amount: expense.amount,
+        kind: 'operating' as const,
       }))
     : []
+  const planillaPurchases =
+    purchasesResult.success && purchasesResult.data
+      ? purchasesResult.data.purchases
+          .filter((purchase) => purchase.status === 'posted')
+          .map((purchase) => ({
+            date: purchase.date.slice(0, 10),
+            category: t('inventoryPurchases'),
+            description: [
+              purchase.supplier,
+              purchase.documentNumber,
+              purchase.items.map((item) => `${item.name} ×${item.quantity}`).join(', '),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            spentBy: purchase.spentBy ?? '',
+            amount: purchase.amount,
+            kind: 'inventory' as const,
+          }))
+      : []
   const model = buildPlanillaModel(jobsResult.data.rows, {
     configuredRecipients: recipientsSetting.map((recipient) => recipient.name),
     unassignedLabel: t('unassigned'),
@@ -190,6 +219,7 @@ export async function GET(request: Request) {
     expensesTotal:
       expensesResult.success && expensesResult.data ? expensesResult.data.total : 0,
     expenses: planillaExpenses,
+    purchases: planillaPurchases,
   })
 
   const element = React.createElement(ProfitPlanillaPdf, {

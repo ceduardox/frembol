@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Locked invoice, editing disabled"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Payments",
     "markUnpaid": "Mark as Unpaid",
     "markPaid": "Mark as Paid",

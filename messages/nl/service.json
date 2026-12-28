@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Vergrendelde factuur, bewerken uitgeschakeld"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Betalingen",
     "markUnpaid": "Markeren als onbetaald",
     "markPaid": "Markeren als betaald",

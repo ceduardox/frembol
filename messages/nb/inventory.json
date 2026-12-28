@@ -161,7 +161,9 @@
       "service_record_deleted": "Arbeidsordre slettet",
       "quote_conversion": "Tilbud konvertert",
       "manual_adjustment": "Manuell justering",
-      "bulk_markup": "Masse-påslag"
+      "bulk_markup": "Masse-påslag",
+      "purchase": "Inventory purchase",
+      "purchase_void": "Purchase void"
     },
     "backToInventory": "Lager",
     "reason": "Årsak",

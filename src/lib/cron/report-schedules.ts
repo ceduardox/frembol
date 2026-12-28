@@ -194,9 +194,30 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
   }
 
   const expenseRows = await db.expense.findMany({
-    where: { organizationId: orgId, date: { gte: start, lte: end } },
+    where: {
+      organizationId: orgId,
+      kind: 'operating',
+      status: 'posted',
+      date: { gte: start, lte: end },
+    },
     select: { amount: true, date: true },
   })
+  const purchaseRows = await db.expense.findMany({
+    where: {
+      organizationId: orgId,
+      kind: 'inventory_purchase',
+      status: 'posted',
+      date: { gte: start, lte: end },
+    },
+    select: { amount: true, date: true },
+  })
+  const purchasesByMonth = new Map<string, number>()
+  let totalInventoryPurchases = 0
+  for (const purchase of purchaseRows) {
+    const month = workshopMonthKey(purchase.date, timeZone)
+    purchasesByMonth.set(month, (purchasesByMonth.get(month) ?? 0) + purchase.amount)
+    totalInventoryPurchases += purchase.amount
+  }
   for (const expense of expenseRows) {
     const month = workshopMonthKey(expense.date, timeZone)
     if (!monthly[month]) {
@@ -215,13 +236,17 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
   }
 
   return {
-    monthly: Object.entries(monthly).map(([month, d]) => ({
-      month,
-      ...d,
-      partsNetProfit: d.partsRevenue - d.partsCost,
-      grossProfit: d.partsRevenue - d.partsCost + d.laborRevenue,
-      netProfit: d.partsRevenue - d.partsCost + d.laborRevenue - d.expenses,
-    })),
+    monthly: Object.entries(monthly).map(([month, d]) => {
+      const inventoryPurchases = purchasesByMonth.get(month) ?? 0
+      return {
+        month,
+        ...d,
+        inventoryPurchases,
+        partsNetProfit: d.partsRevenue - d.partsCost,
+        grossProfit: d.partsRevenue - d.partsCost + d.laborRevenue,
+        netProfit: d.partsRevenue + d.laborRevenue - d.expenses - inventoryPurchases,
+      }
+    }),
     byType: Object.entries(byType).map(([type, d]) => ({ type, ...d })),
     summary: {
       totalRevenue,
@@ -233,8 +258,9 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
       totalPartsNetProfit: totalPartsRevenue - totalPartsCost,
       totalLaborRevenue,
       totalExpenses,
+      totalInventoryPurchases,
       grossProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue,
-      netProfit: totalPartsRevenue - totalPartsCost + totalLaborRevenue - totalExpenses,
+      netProfit: totalPartsRevenue + totalLaborRevenue - totalExpenses - totalInventoryPurchases,
     },
   }
 }

@@ -161,7 +161,9 @@
       "service_record_deleted": "Ordine eliminato",
       "quote_conversion": "Preventivo convertito",
       "manual_adjustment": "Rettifica manuale",
-      "bulk_markup": "Ricarico massivo"
+      "bulk_markup": "Ricarico massivo",
+      "purchase": "Inventory purchase",
+      "purchase_void": "Purchase void"
     },
     "backToInventory": "Magazzino",
     "reason": "Motivo",

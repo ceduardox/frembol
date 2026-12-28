@@ -95,11 +95,9 @@ export function InventoryPickerDialog({
             <button
               key={ip.id}
               type="button"
-              disabled={ip.quantity <= 0}
               title={ip.quantity <= 0 ? t('outOfStock') : undefined}
-              className="w-full text-left rounded-md px-2.5 py-1.5 hover:bg-accent transition-colors flex items-center justify-between gap-4 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+              className="w-full text-left rounded-md px-2.5 py-1.5 hover:bg-accent transition-colors flex items-center justify-between gap-4"
               onClick={() => {
-                if (ip.quantity <= 0) return
                 // When markup-applies-to-inventory is enabled, recompute the sell price
                 // from cost + default markup. Otherwise fall back to the inventory's
                 // own sellPrice (which has its own separate markup system).

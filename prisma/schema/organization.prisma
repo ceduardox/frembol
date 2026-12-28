@@ -120,17 +120,27 @@ model PaymentRecipient {
 /// utilities, transport, wages paid outside payroll. Deducted from revenue
 /// when the profit report answers what the period actually left.
 model Expense {
-  id            String   @id @default(cuid())
-  category      String   @default("other")
-  description   String?
-  amount        Float
-  date          DateTime @default(now())
-  paymentMethod String?
+  id             String    @id @default(cuid())
+  /// operating = normal expense; inventory_purchase = stock received via purchase.
+  kind           String    @default("operating")
+  /// posted = active; voided = reversed (inventory purchases only).
+  status         String    @default("posted")
+  category       String    @default("other")
+  description    String?
+  amount         Float
+  date           DateTime  @default(now())
+  paymentMethod  String?
   /// Name of the person who made the purchase/paid the expense.
-  spentBy       String?
-  receiptUrl    String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  spentBy        String?
+  receiptUrl     String?
+  supplier       String?
+  documentNumber String?
+  voidedAt       DateTime?
+  voidedById     String?
+  voidedBy       User?     @relation("ExpenseVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  voidReason     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -138,8 +148,41 @@ model Expense {
   createdById String?
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
+  items          ExpenseItem[]
+  stockMovements StockMovement[]
+
   @@index([organizationId, date])
+  @@index([organizationId, kind, date])
   @@map("expenses")
+}
+
+/// One product line of an inventory purchase. The purchase is stored as an
+/// Expense so it appears in the same cash-out ledger, while these lines carry
+/// the stock and cost details.
+model ExpenseItem {
+  id             String   @id @default(cuid())
+  expenseId      String
+  expense        Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  inventoryPartId String?
+  inventoryPart  InventoryPart? @relation(fields: [inventoryPartId], references: [id], onDelete: SetNull)
+
+  name       String
+  partNumber String?
+  category   String?
+  unit       String?
+  quantity   Float
+  unitCost   Float
+  totalCost  Float
+  costMode   String?
+  quantityBefore Float?
+  unitCostBefore Float?
+  unitCostAfter  Float?
+  sortOrder      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([expenseId])
+  @@index([inventoryPartId])
+  @@map("expense_items")
 }
 
 model OrganizationMember {

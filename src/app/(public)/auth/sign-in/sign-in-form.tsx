@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
-import { Building2, Fingerprint, Loader2, PlayCircle, Wrench, XCircle } from 'lucide-react'
+import { Building2, Eye, EyeOff, Fingerprint, Loader2, PlayCircle, Wrench, XCircle } from 'lucide-react'
 import { AuthLogo } from '@/components/auth-logo'
 import { AuthCard, AuthShell } from '@/components/auth/auth-shell'
 import { GoogleMark } from '@/components/auth/google-mark'
@@ -37,6 +37,7 @@ function SignInFormInner({
   const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   // Better Auth sends a failed Google round-trip back here with ?error=...
   // One of them deserves its own words: the address already has a password
   // account that was never verified, so Google was not joined to it.
@@ -293,17 +294,28 @@ function SignInFormInner({
               {t('forgotPassword')}
             </Link>
           </div>
-          <Input
-            ref={passwordRef}
-            id="password"
-            type="password"
-            placeholder={t('passwordPlaceholder')}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-            className="h-11 bg-background/50"
-          />
+          <div className="relative">
+            <Input
+              ref={passwordRef}
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              placeholder={t('passwordPlaceholder')}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+              className="h-11 bg-background/50 pr-11"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              className="text-muted-foreground hover:text-foreground absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
         <Button type="submit" className="h-11 w-full text-base" disabled={loading}>

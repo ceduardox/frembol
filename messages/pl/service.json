@@ -296,6 +296,7 @@
     "lockedFieldsetLabel": "Faktura zablokowana, edycja wyłączona"
   },
   "payments": {
+    "proformaBlocked": "Pro forma: no payments and excluded from reports until converted to a work order.",
     "title": "Płatności",
     "markUnpaid": "Oznacz jako Niezapłacone",
     "markPaid": "Oznacz jako Zapłacone",

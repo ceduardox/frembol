@@ -10,10 +10,12 @@ import {
   FileText,
   List,
   Loader2,
+  Package,
   Pencil,
   Plus,
   Trash2,
   Upload,
+  Wallet,
   X,
 } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -33,6 +35,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
   Table,
   TableBody,
   TableCell,
@@ -46,6 +55,12 @@ import {
   getExpenses,
   updateExpense,
 } from '@/features/expenses/Actions/expenseActions'
+import {
+  createInventoryPurchase,
+  getInventoryPurchases,
+  voidInventoryPurchase,
+} from '@/features/expenses/Actions/purchaseActions'
+import { getInventoryPartsList } from '@/features/inventory/Actions/inventoryActions'
 import { ExpenseCategoryCombobox } from '@/features/expenses/Components/ExpenseCategoryCombobox'
 import { ExpensePaymentMethodCombobox } from '@/features/expenses/Components/ExpensePaymentMethodCombobox'
 import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
@@ -77,18 +92,73 @@ type ExpenseRow = {
 type ExpensesData = {
   expenses: ExpenseRow[]
   total: number
+  spentByOptions: string[]
+}
+
+type InventoryOption = {
+  id: string
+  name: string
+  partNumber: string | null
+  category: string | null
+  unit: string | null
+  quantity: number
+  unitCost: number
+}
+
+type PurchaseItemRow = {
+  id: string
+  inventoryPartId: string | null
+  name: string
+  partNumber: string | null
+  category: string | null
+  unit: string | null
+  quantity: number
+  unitCost: number
+  totalCost: number
+  costMode: string | null
+  unitCostBefore: number | null
+  unitCostAfter: number | null
+}
+
+type PurchaseRow = {
+  id: string
+  status: string
+  date: string
+  amount: number
+  supplier: string | null
+  documentNumber: string | null
+  description: string | null
+  paymentMethod: string | null
+  spentBy: string | null
+  receiptUrl: string | null
+  voidReason: string | null
+  items: PurchaseItemRow[]
+}
+
+type PurchaseDraftItem = {
+  inventoryPartId: string
+  name: string
+  partNumber: string
+  category: string
+  unit: string
+  quantity: string
+  unitCost: string
 }
 
 function todayKey() {
-  return new Date().toISOString().slice(0, 10)
+  return formatDateFns(new Date(), 'yyyy-MM-dd')
 }
 
 export function ExpensesClient({
   initialData,
+  initialPurchases,
+  inventoryParts,
   initialFrom,
   initialTo,
 }: {
   initialData: ExpensesData
+  initialPurchases: { purchases: PurchaseRow[]; total: number }
+  inventoryParts: InventoryOption[]
   initialFrom: string
   initialTo: string
 }) {
@@ -115,8 +185,18 @@ export function ExpensesClient({
 
   const [expenses, setExpenses] = useState(initialData.expenses)
   const [total, setTotal] = useState(initialData.total)
+  const [spentByOptions, setSpentByOptions] = useState(initialData.spentByOptions ?? [])
+  const [purchases, setPurchases] = useState(initialPurchases.purchases)
+  const [purchasesTotal, setPurchasesTotal] = useState(initialPurchases.total)
+  const [inventoryOptions, setInventoryOptions] = useState(inventoryParts)
   const [from, setFrom] = useState(initialFrom)
   const [to, setTo] = useState(initialTo)
+  const [spentByFilter, setSpentByFilter] = useState('')
+  const [dialogKind, setDialogKind] = useState<'operating' | 'purchase'>('operating')
+  const [supplier, setSupplier] = useState('')
+  const [documentNumber, setDocumentNumber] = useState('')
+  const [costMode, setCostMode] = useState<'last' | 'average' | 'keep'>('average')
+  const [purchaseItems, setPurchaseItems] = useState<PurchaseDraftItem[]>([])
 
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<ExpenseRow | null>(null)
@@ -140,15 +220,98 @@ export function ExpensesClient({
     setPaymentMethod('')
     setSpentBy('')
     setReceiptUrl('')
+    setSupplier('')
+    setDocumentNumber('')
+    setCostMode('average')
+    setPurchaseItems([])
   }
 
-  const loadRange = async (rangeFrom: string, rangeTo: string) => {
-    const result = await getExpenses({ from: rangeFrom, to: rangeTo })
+  const emptyPurchaseItem = (): PurchaseDraftItem => ({
+    inventoryPartId: '',
+    name: '',
+    partNumber: '',
+    category: '',
+    unit: '',
+    quantity: '1',
+    unitCost: '',
+  })
+
+  const updatePurchaseItem = (index: number, patch: Partial<PurchaseDraftItem>) => {
+    setPurchaseItems((current) =>
+      current.map((item, i) => (i === index ? { ...item, ...patch } : item))
+    )
+  }
+
+  const selectPurchaseItemPart = (index: number, partId: string) => {
+    if (!partId) {
+      updatePurchaseItem(index, {
+        inventoryPartId: '',
+        name: '',
+        partNumber: '',
+        category: '',
+        unit: '',
+      })
+      return
+    }
+    const part = inventoryOptions.find((candidate) => candidate.id === partId)
+    updatePurchaseItem(index, {
+      inventoryPartId: partId,
+      name: part?.name ?? '',
+      partNumber: part?.partNumber ?? '',
+      category: part?.category ?? '',
+      unit: part?.unit ?? '',
+      unitCost: part ? String(part.unitCost) : '',
+    })
+  }
+
+  const purchaseDraftTotal = purchaseItems.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitCost) || 0),
+    0
+  )
+
+  const loadRange = async (
+    rangeFrom: string,
+    rangeTo: string,
+    person: string = spentByFilter
+  ) => {
+    const [result, purchasesResult, inventoryResult] = await Promise.all([
+      getExpenses({
+        from: rangeFrom,
+        to: rangeTo,
+        spentBy: person || undefined,
+      }),
+      getInventoryPurchases({
+        from: rangeFrom,
+        to: rangeTo,
+        spentBy: person || undefined,
+      }),
+      getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
+    ])
     if (result.success && result.data) {
       setExpenses(result.data.expenses)
       setTotal(result.data.total)
+      setSpentByOptions(result.data.spentByOptions ?? [])
     } else {
       toast.error(result.error ?? t('failed'))
+    }
+    if (purchasesResult.success && purchasesResult.data) {
+      setPurchases(purchasesResult.data.purchases as PurchaseRow[])
+      setPurchasesTotal(purchasesResult.data.total)
+    } else {
+      toast.error(purchasesResult.error ?? t('failed'))
+    }
+    if (inventoryResult.success && inventoryResult.data) {
+      setInventoryOptions(
+        inventoryResult.data.map((part) => ({
+          id: part.id,
+          name: part.name,
+          partNumber: part.partNumber,
+          category: part.category,
+          unit: part.unit,
+          quantity: part.quantity,
+          unitCost: part.unitCost,
+        }))
+      )
     }
   }
 
@@ -187,7 +350,7 @@ export function ExpensesClient({
     if (!Number.isNaN(nextMonth.getTime())) setCalendarMonth(nextMonth)
     setSelectedDay(null)
     startTransition(() => {
-      void loadRange(from, to)
+      void loadRange(from, to, spentByFilter)
     })
   }
 
@@ -200,11 +363,13 @@ export function ExpensesClient({
     setFrom(rangeFrom)
     setTo(rangeTo)
     startTransition(() => {
-      void loadRange(rangeFrom, rangeTo)
+      void loadRange(rangeFrom, rangeTo, spentByFilter)
     })
   }
-  const openCreate = () => {
+  const openCreate = (kind: 'operating' | 'purchase' = 'operating') => {
     resetForm()
+    setDialogKind(kind)
+    if (kind === 'purchase') setPurchaseItems([emptyPurchaseItem()])
     setOpen(true)
   }
 
@@ -212,8 +377,10 @@ export function ExpensesClient({
     if (pdfLoading) return
     setPdfLoading(true)
     try {
+      const pdfParams = new URLSearchParams({ from, to })
+      if (spentByFilter) pdfParams.set('spentBy', spentByFilter)
       const response = await fetch(
-        `/api/protected/reports/expenses-pdf?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+        `/api/protected/reports/expenses-pdf?${pdfParams.toString()}`
       )
       if (!response.ok) throw new Error('failed')
       const blob = await response.blob()
@@ -234,6 +401,7 @@ export function ExpensesClient({
   }
 
   const openEdit = (expense: ExpenseRow) => {
+    setDialogKind('operating')
     setEditing(expense)
     setCategory(expense.category || 'other')
     setDescription(expense.description ?? '')
@@ -276,6 +444,65 @@ export function ExpensesClient({
   }
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (dialogKind === 'purchase' && !editing) {
+      if (purchaseItems.length === 0) {
+        toast.error(t('empty'))
+        return
+      }
+      const missingName = purchaseItems.some(
+        (item) => !item.inventoryPartId && !item.name.trim()
+      )
+      if (missingName) {
+        toast.error(t('product'))
+        return
+      }
+      const invalidItem = purchaseItems.some(
+        (item) =>
+          !Number.isFinite(Number(item.quantity)) ||
+          Number(item.quantity) <= 0 ||
+          !Number.isFinite(Number(item.unitCost)) ||
+          Number(item.unitCost) < 0
+      )
+      if (invalidItem) {
+        toast.error(t('invalidAmount'))
+        return
+      }
+      startTransition(async () => {
+        try {
+          const result = await createInventoryPurchase({
+            date,
+            supplier,
+            documentNumber,
+            description,
+            paymentMethod,
+            spentBy,
+            receiptUrl,
+            costMode,
+            items: purchaseItems.map((item) => ({
+              inventoryPartId: item.inventoryPartId || null,
+              name: item.name || null,
+              partNumber: item.partNumber || null,
+              category: item.category || null,
+              unit: item.unit || null,
+              quantity: Number(item.quantity),
+              unitCost: Number(item.unitCost),
+            })),
+          })
+          if (!result.success) {
+            toast.error(result.error ?? t('failed'))
+            return
+          }
+          toast.success(t('saved'))
+          setOpen(false)
+          resetForm()
+          await loadRange(from, to, spentByFilter)
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : t('failed'))
+        }
+      })
+      return
+    }
+
     const value = Number(amount)
     if (!Number.isFinite(value) || value <= 0) {
       toast.error(t('invalidAmount'))
@@ -312,7 +539,7 @@ export function ExpensesClient({
       toast.success(t('saved'))
       setOpen(false)
       resetForm()
-      await loadRange(from, to)
+      await loadRange(from, to, spentByFilter)
     })
   }
 
@@ -332,7 +559,28 @@ export function ExpensesClient({
         return
       }
       toast.success(t('deleted'))
-      await loadRange(from, to)
+      await loadRange(from, to, spentByFilter)
+    })
+  }
+
+  const isPurchase = dialogKind === 'purchase' && !editing
+
+  const handleVoidPurchase = async (purchase: PurchaseRow) => {
+    const ok = await confirm({
+      title: t('voidPurchase'),
+      description: t('voidConfirm'),
+      confirmLabel: t('voidPurchase'),
+      destructive: true,
+    })
+    if (!ok) return
+    startTransition(async () => {
+      const result = await voidInventoryPurchase(purchase.id, 'Anulación desde gastos')
+      if (!result.success) {
+        toast.error(result.error ?? t('failed'))
+        return
+      }
+      toast.success(t('voided'))
+      await loadRange(from, to, spentByFilter)
     })
   }
 
@@ -358,6 +606,32 @@ export function ExpensesClient({
             onChange={(event) => setTo(event.target.value)}
             className="h-9"
           />
+        </div>
+        <div className="min-w-[190px] space-y-1">
+          <Label htmlFor="expense-spent-by-filter">{t('spentBy')}</Label>
+          <Select
+            value={spentByFilter || 'all'}
+            onValueChange={(value) => {
+              const next = value === 'all' ? '' : value
+              setSpentByFilter(next)
+              setSelectedDay(null)
+              startTransition(() => {
+                void loadRange(from, to, next)
+              })
+            }}
+          >
+            <SelectTrigger id="expense-spent-by-filter" className="h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('allPeople')}</SelectItem>
+              {spentByOptions.map((name) => (
+                <SelectItem key={name} value={name}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <Button
           variant="outline"
@@ -391,6 +665,59 @@ export function ExpensesClient({
         </div>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="bg-primary/10 text-primary ring-primary/15 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                {t('operatingTotal')}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                {formatDate(new Date(`${from}T12:00:00`))} —{' '}
+                {formatDate(new Date(`${to}T12:00:00`))}
+                {spentByFilter ? ` · ${spentByFilter}` : ''}
+              </p>
+            </div>
+          </div>
+          <p className="text-xl font-bold tabular-nums">{formatCurrency(total)}</p>
+        </div>
+        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
+              <Package className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                {t('purchaseTotal')}
+              </p>
+              <p className="text-muted-foreground text-xs">{t('inventoryTab')}</p>
+            </div>
+          </div>
+          <p className="text-xl font-bold tabular-nums">{formatCurrency(purchasesTotal)}</p>
+        </div>
+        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="bg-emerald-500/10 text-emerald-600 ring-emerald-500/20 dark:text-emerald-400 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                {t('totalDisbursed')}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                {t('operatingTotal')} + {t('purchaseTotal')}
+              </p>
+            </div>
+          </div>
+          <p className="text-xl font-bold tabular-nums">
+            {formatCurrency(total + purchasesTotal)}
+          </p>
+        </div>
+      </div>
+
       <AppCard
         className={view === 'list' ? undefined : 'hidden'}
         icon={Plus}
@@ -398,7 +725,7 @@ export function ExpensesClient({
         description={t('description')}
         badge={expenses.length || undefined}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={openPdf} disabled={pdfLoading}>
               {pdfLoading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -407,7 +734,15 @@ export function ExpensesClient({
               )}
               PDF
             </Button>
-            <Button onClick={openCreate} disabled={isPending}>
+            <Button
+              variant="outline"
+              onClick={() => openCreate('purchase')}
+              disabled={isPending}
+            >
+              <Package className="mr-2 h-4 w-4" />
+              {t('inventoryTab')}
+            </Button>
+            <Button onClick={() => openCreate('operating')} disabled={isPending}>
               <Plus className="mr-2 h-4 w-4" />
               {t('add')}
             </Button>
@@ -415,11 +750,6 @@ export function ExpensesClient({
         }
         contentClassName="p-0"
       >
-        <div className="flex items-center justify-between border-b px-5 py-3">
-          <span className="text-sm text-muted-foreground">{t('total')}</span>
-          <span className="text-lg font-semibold tabular-nums">{formatCurrency(total)}</span>
-        </div>
-
         {expenses.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{t('empty')}</p>
         ) : (
@@ -502,15 +832,108 @@ export function ExpensesClient({
       </AppCard>
 
       <AppCard
+        icon={Package}
+        title={t('purchaseTotal')}
+        description={t('purchaseHelp')}
+        badge={purchases.length || undefined}
+        contentClassName="p-0"
+      >
+        {purchases.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">{t('empty')}</p>
+        ) : (
+          <Table className="text-xs">
+            <TableHeader sticky>
+              <TableRow>
+                <TableHead className="w-[110px]">{t('date')}</TableHead>
+                <TableHead>{t('supplier')}</TableHead>
+                <TableHead>{t('product')}</TableHead>
+                <TableHead className="w-[130px]">{t('spentBy')}</TableHead>
+                <TableHead className="w-[110px] text-right">{t('amount')}</TableHead>
+                <TableHead className="w-[120px]" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {purchases.map((purchase) => (
+                <TableRow key={purchase.id} className={purchase.status === 'voided' ? 'opacity-60' : ''}>
+                  <TableCell className="font-mono text-[10px] text-muted-foreground">
+                    {formatDate(purchase.date)}
+                  </TableCell>
+                  <TableCell>
+                    <p className="font-medium">
+                      {purchase.supplier || '-'}
+                      {purchase.documentNumber ? ` · ${purchase.documentNumber}` : ''}
+                    </p>
+                    {purchase.description && (
+                      <p className="truncate text-[10px] text-muted-foreground">
+                        {purchase.description}
+                      </p>
+                    )}
+                    {purchase.status === 'voided' && purchase.voidReason && (
+                      <p className="truncate text-[10px] text-destructive">
+                        {purchase.voidReason}
+                      </p>
+                    )}
+                    {purchase.receiptUrl && (
+                      <a
+                        href={purchase.receiptUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-muted-foreground hover:text-foreground mt-0.5 inline-flex items-center gap-1 text-[10px]"
+                      >
+                        <FileText className="h-3 w-3" />
+                        {t('receipt')}
+                      </a>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div className="space-y-0.5">
+                      {purchase.items.map((item) => (
+                        <p key={item.id} className="truncate text-[11px]">
+                          {item.name} × {item.quantity} · {formatCurrency(item.unitCost)}
+                        </p>
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell className="truncate">{purchase.spentBy || '-'}</TableCell>
+                  <TableCell className="text-right font-semibold tabular-nums">
+                    {formatCurrency(purchase.amount)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center justify-end gap-2">
+                      {purchase.status === 'voided' ? (
+                        <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          {t('voided')}
+                        </span>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 text-xs text-destructive"
+                          onClick={() => handleVoidPurchase(purchase)}
+                          disabled={isPending}
+                        >
+                          {t('voidPurchase')}
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </AppCard>
+
+      <AppCard
         className={view === 'calendar' ? undefined : 'hidden'}
         icon={CalendarDays}
         title={t('calendarView')}
         description={t('calendarDescription')}
         action={
-          <Button onClick={openCreate} disabled={isPending}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t('add')}
-          </Button>
+            <Button onClick={() => openCreate('operating')} disabled={isPending}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t('add')}
+            </Button>
         }
         contentClassName="p-4"
       >
@@ -658,22 +1081,58 @@ export function ExpensesClient({
       </AppCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className={isPurchase ? 'max-h-[90vh] overflow-y-auto sm:max-w-2xl' : 'sm:max-w-md'}>
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
-              <DialogTitle>{editing ? t('edit') : t('add')}</DialogTitle>
+              <DialogTitle>
+                {editing ? t('edit') : isPurchase ? t('inventoryTab') : t('add')}
+              </DialogTitle>
             </DialogHeader>
 
-            <div className="space-y-2">
-              <Label>{t('category')}</Label>
-              <ExpenseCategoryCombobox
-                value={category}
-                customCategories={expenses.map((expense) => expense.category)}
-                onChange={setCategory}
-                placeholder={t('category')}
-                disabled={isPending}
-              />
-            </div>
+            {!editing && (
+              <div className="grid grid-cols-2 gap-2 rounded-lg border p-1">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={dialogKind === 'operating' ? 'default' : 'ghost'}
+                  onClick={() => setDialogKind('operating')}
+                >
+                  {t('operatingTab')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={dialogKind === 'purchase' ? 'default' : 'ghost'}
+                  onClick={() => {
+                    setDialogKind('purchase')
+                    if (purchaseItems.length === 0) {
+                      setPurchaseItems([emptyPurchaseItem()])
+                    }
+                  }}
+                >
+                  {t('inventoryTab')}
+                </Button>
+              </div>
+            )}
+
+            {isPurchase && (
+              <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
+                {t('purchaseHelp')}
+              </p>
+            )}
+
+            {!isPurchase && (
+              <div className="space-y-2">
+                <Label>{t('category')}</Label>
+                <ExpenseCategoryCombobox
+                  value={category}
+                  customCategories={expenses.map((expense) => expense.category)}
+                  onChange={setCategory}
+                  placeholder={t('category')}
+                  disabled={isPending}
+                />
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="expense-description">{t('descriptionLabel')}</Label>
@@ -686,20 +1145,22 @@ export function ExpensesClient({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="expense-amount">{t('amount')}</Label>
-                <Input
-                  id="expense-amount"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
+              {!isPurchase && (
+                <div className="space-y-2">
+                  <Label htmlFor="expense-amount">{t('amount')}</Label>
+                  <Input
+                    id="expense-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    value={amount}
+                    onChange={(event) => setAmount(event.target.value)}
+                    required
+                  />
+                </div>
+              )}
+              <div className={isPurchase ? 'col-span-2 space-y-2' : 'space-y-2'}>
                 <Label htmlFor="expense-date">{t('date')}</Label>
                 <Input
                   id="expense-date"
@@ -710,6 +1171,194 @@ export function ExpensesClient({
                 />
               </div>
             </div>
+
+            {isPurchase && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="purchase-supplier">{t('supplier')}</Label>
+                    <Input
+                      id="purchase-supplier"
+                      value={supplier}
+                      onChange={(event) => setSupplier(event.target.value)}
+                      maxLength={160}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="purchase-document">{t('documentNumber')}</Label>
+                    <Input
+                      id="purchase-document"
+                      value={documentNumber}
+                      onChange={(event) => setDocumentNumber(event.target.value)}
+                      maxLength={120}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>{t('costMode')}</Label>
+                  <Select
+                    value={costMode}
+                    onValueChange={(value) =>
+                      setCostMode(value as 'last' | 'average' | 'keep')
+                    }
+                  >
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="average">{t('costAverage')}</SelectItem>
+                      <SelectItem value="last">{t('costLast')}</SelectItem>
+                      <SelectItem value="keep">{t('costKeep')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label>{t('product')}</Label>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() =>
+                        setPurchaseItems((current) => [...current, emptyPurchaseItem()])
+                      }
+                    >
+                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      {t('addItem')}
+                    </Button>
+                  </div>
+                  <div className="space-y-2 rounded-lg border p-2">
+                    {purchaseItems.map((item, index) => {
+                      const lineTotal =
+                        (Number(item.quantity) || 0) * (Number(item.unitCost) || 0)
+                      return (
+                        <div key={index} className="space-y-2 rounded-md border p-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {t('product')} {index + 1}
+                            </span>
+                            {purchaseItems.length > 1 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                onClick={() =>
+                                  setPurchaseItems((current) =>
+                                    current.filter((_, i) => i !== index)
+                                  )
+                                }
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                          <Select
+                            value={item.inventoryPartId || '__new__'}
+                            onValueChange={(value) =>
+                              selectPurchaseItemPart(
+                                index,
+                                value === '__new__' ? '' : value
+                              )
+                            }
+                          >
+                            <SelectTrigger className="h-9 w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__new__">{t('newProduct')}</SelectItem>
+                              {inventoryOptions.map((part) => (
+                                <SelectItem key={part.id} value={part.id}>
+                                  {part.name}
+                                  {part.partNumber ? ` · ${part.partNumber}` : ''} (
+                                  {part.quantity} {part.unit || ''})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          {!item.inventoryPartId && (
+                            <div className="grid grid-cols-2 gap-2">
+                              <Input
+                                placeholder={t('product')}
+                                value={item.name}
+                                onChange={(event) =>
+                                  updatePurchaseItem(index, { name: event.target.value })
+                                }
+                                className="h-9"
+                              />
+                              <Input
+                                placeholder="N° parte"
+                                value={item.partNumber}
+                                onChange={(event) =>
+                                  updatePurchaseItem(index, { partNumber: event.target.value })
+                                }
+                                className="h-9"
+                              />
+                              <Input
+                                placeholder={t('category')}
+                                value={item.category}
+                                onChange={(event) =>
+                                  updatePurchaseItem(index, { category: event.target.value })
+                                }
+                                className="h-9"
+                              />
+                              <Input
+                                placeholder="Unidad"
+                                value={item.unit}
+                                onChange={(event) =>
+                                  updatePurchaseItem(index, { unit: event.target.value })
+                                }
+                                className="h-9"
+                              />
+                            </div>
+                          )}
+                          <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                            <div className="space-y-1">
+                              <Label className="text-[11px]">{t('quantity')}</Label>
+                              <Input
+                                type="number"
+                                min="0.001"
+                                step="any"
+                                value={item.quantity}
+                                onChange={(event) =>
+                                  updatePurchaseItem(index, { quantity: event.target.value })
+                                }
+                                className="h-9"
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-[11px]">{t('unitCost')}</Label>
+                              <Input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={item.unitCost}
+                                onChange={(event) =>
+                                  updatePurchaseItem(index, { unitCost: event.target.value })
+                                }
+                                className="h-9"
+                              />
+                            </div>
+                            <span className="pb-2 text-sm font-semibold tabular-nums">
+                              {formatCurrency(lineTotal)}
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="flex items-center justify-between border-t pt-2">
+                    <span className="text-sm font-medium">{t('total')}</span>
+                    <span className="text-base font-bold tabular-nums">
+                      {formatCurrency(purchaseDraftTotal)}
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="space-y-2">
               <Label>{t('paymentMethod')}</Label>

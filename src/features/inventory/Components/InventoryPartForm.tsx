@@ -789,6 +789,7 @@ export function InventoryPartForm({
                     min="0"
                     step="any"
                     defaultValue={part?.quantity ?? 1}
+                    readOnly={!!part}
                   />
                 </div>
                 <div className="space-y-2">

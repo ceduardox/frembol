@@ -161,7 +161,9 @@
       "service_record_deleted": "Заказ-наряд удалён",
       "quote_conversion": "Предложение конвертировано",
       "manual_adjustment": "Ручная корректировка",
-      "bulk_markup": "Массовая наценка"
+      "bulk_markup": "Массовая наценка",
+      "purchase": "Inventory purchase",
+      "purchase_void": "Purchase void"
     },
     "backToInventory": "Склад",
     "reason": "Причина",

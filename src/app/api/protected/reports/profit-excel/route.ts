@@ -6,6 +6,8 @@ import { db } from '@/lib/db'
 import { getAuthContext } from '@/lib/get-auth-context'
 import { resolveWorkshopLocale } from '@/i18n/locale-from-request'
 import { getDailyProfitReport, getJobProfitReport } from '@/features/salaries/Actions/profitActions'
+import { getExpenses } from '@/features/expenses/Actions/expenseActions'
+import { getInventoryPurchases } from '@/features/expenses/Actions/purchaseActions'
 import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
 import {
   loadPrintLogo,
@@ -33,56 +35,130 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: result.error || 'Report unavailable' }, { status: 400 })
   }
 
-  const [locale, logoSettingRows] = await Promise.all([
-    resolveWorkshopLocale(),
-    db.appSetting.findMany({
-      where: {
-        organizationId: ctx.organizationId,
-        key: { in: [...PRINT_LOGO_SETTING_KEYS] },
-      },
-      select: { key: true, value: true },
-    }),
-  ])
+  const [locale, logoSettingRows, jobsResult, expensesResult, purchasesResult] =
+    await Promise.all([
+      resolveWorkshopLocale(),
+      db.appSetting.findMany({
+        where: {
+          organizationId: ctx.organizationId,
+          key: { in: [...PRINT_LOGO_SETTING_KEYS] },
+        },
+        select: { key: true, value: true },
+      }),
+      getJobProfitReport({ startDate: from, endDate: to }),
+      getExpenses({ from, to }).catch(() => ({ success: false as const, data: null })),
+      getInventoryPurchases({ from, to }).catch(() => ({
+        success: false as const,
+        data: null,
+      })),
+    ])
   const t = await getTranslations({ locale, namespace: 'common.salaries' })
   const workbook = new ExcelJS.Workbook()
   workbook.creator = 'Frembol'
   workbook.created = new Date()
+
+  const daySummary = new Map<
+    string,
+    {
+      date: string
+      jobs: number
+      revenue: number
+      materials: number
+      operating: number
+      purchases: number
+    }
+  >()
+  const ensureSummaryDay = (date: string) => {
+    let day = daySummary.get(date)
+    if (!day) {
+      day = {
+        date,
+        jobs: 0,
+        revenue: 0,
+        materials: 0,
+        operating: 0,
+        purchases: 0,
+      }
+      daySummary.set(date, day)
+    }
+    return day
+  }
+  if (jobsResult.success && jobsResult.data) {
+    for (const job of jobsResult.data.rows) {
+      const day = ensureSummaryDay(job.date)
+      day.jobs += 1
+      day.revenue += job.workAmount
+      day.materials += job.parts
+        .filter((part) => part.showInPdf !== false)
+        .reduce((sum, part) => sum + part.unitCost * part.quantity, 0)
+    }
+  }
+  if (expensesResult.success && expensesResult.data) {
+    for (const expense of expensesResult.data.expenses) {
+      const day = ensureSummaryDay(expense.date.slice(0, 10))
+      day.operating += expense.amount
+    }
+  }
+  if (purchasesResult.success && purchasesResult.data) {
+    for (const purchase of purchasesResult.data.purchases) {
+      if (purchase.status !== 'posted') continue
+      const day = ensureSummaryDay(purchase.date.slice(0, 10))
+      day.purchases += purchase.amount
+    }
+  }
+  const summaryDays = [...daySummary.values()].sort((a, b) =>
+    a.date.localeCompare(b.date)
+  )
+  const summaryTotals = summaryDays.reduce(
+    (sum, day) => ({
+      jobs: sum.jobs + day.jobs,
+      revenue: sum.revenue + day.revenue,
+      materials: sum.materials + day.materials,
+      operating: sum.operating + day.operating,
+      purchases: sum.purchases + day.purchases,
+      utility: sum.utility + day.revenue - day.operating - day.purchases,
+    }),
+    { jobs: 0, revenue: 0, materials: 0, operating: 0, purchases: 0, utility: 0 }
+  )
 
   const summary = workbook.addWorksheet(t('dailyProfit'))
   summary.columns = [
     { header: t('date'), key: 'date', width: 14 },
     { header: t('jobs'), key: 'jobs', width: 10 },
     { header: t('cobro'), key: 'revenue', width: 16 },
-    { header: t('materials'), key: 'materials', width: 16 },
-    { header: t('salaries'), key: 'salaries', width: 16 },
+    { header: t('materialUsed'), key: 'materials', width: 16 },
+    { header: t('operatingExpenses'), key: 'operating', width: 18 },
+    { header: t('inventoryPurchases'), key: 'purchases', width: 18 },
     { header: t('utility'), key: 'utility', width: 16 },
   ]
   summary.getRow(1).font = { bold: true }
 
-  for (const day of result.data.days) {
+  for (const day of summaryDays) {
     summary.addRow({
       date: day.date,
-      jobs: day.jobs.length,
+      jobs: day.jobs,
       revenue: day.revenue,
-      materials: day.partsCost,
-      salaries: day.salaryCost,
-      utility: day.utility,
+      materials: day.materials,
+      operating: day.operating,
+      purchases: day.purchases,
+      utility: day.revenue - day.operating - day.purchases,
     })
   }
   summary.addRow({
     date: t('totals'),
-    revenue: result.data.totals.revenue,
-    materials: result.data.totals.partsCost,
-    salaries: result.data.totals.salaryCost,
-    utility: result.data.totals.utility,
+    jobs: summaryTotals.jobs,
+    revenue: summaryTotals.revenue,
+    materials: summaryTotals.materials,
+    operating: summaryTotals.operating,
+    purchases: summaryTotals.purchases,
+    utility: summaryTotals.utility,
   })
   const totalRow = summary.lastRow
   if (totalRow) totalRow.font = { bold: true }
-  for (const column of ['C', 'D', 'E', 'F']) {
+  for (const column of ['C', 'D', 'E', 'F', 'G']) {
     summary.getColumn(column).numFmt = '#,##0.00'
   }
 
-  const jobsResult = await getJobProfitReport({ startDate: from, endDate: to })
   const orders = workbook.addWorksheet(t('ordersTitle'))
   orders.columns = [
     { header: t('date'), key: 'date', width: 14 },
@@ -96,7 +172,7 @@ export async function GET(request: Request) {
     { header: t('workAmount'), key: 'workAmount', width: 16 },
     { header: t('paid'), key: 'paid', width: 14 },
     { header: t('credit'), key: 'credit', width: 14 },
-    { header: t('utility'), key: 'utility', width: 16 },
+    { header: t('jobUtility'), key: 'utility', width: 16 },
     { header: t('receivedBy'), key: 'receivedBy', width: 20 },
   ]
   orders.getRow(1).font = { bold: true }
@@ -137,7 +213,7 @@ export async function GET(request: Request) {
     { header: t('materialsDetail'), key: 'materialsUsed', width: 36 },
     { header: t('workAmount'), key: 'revenue', width: 16 },
     { header: t('pm'), key: 'materials', width: 16 },
-    { header: t('utility'), key: 'utility', width: 16 },
+    { header: t('jobUtility'), key: 'utility', width: 16 },
   ]
   jobs.getRow(1).font = { bold: true }
   for (const day of result.data.days) {

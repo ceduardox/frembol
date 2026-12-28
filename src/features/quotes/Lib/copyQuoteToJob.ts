@@ -35,6 +35,9 @@ export async function copyQuotePartsToJob(
   const { organizationId, userId, quote, target } = args
   const includedParts = args.partItems.filter((p) => !p.excluded)
   if (includedParts.length === 0) return includedParts
+  if (includedParts.some((part) => !part.inventoryPartId)) {
+    throw new Error('Los repuestos del presupuesto deben seleccionarse del inventario')
+  }
 
   await tx.servicePart.createMany({
     data: includedParts.map((p) => ({
