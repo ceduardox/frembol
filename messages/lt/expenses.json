@@ -154,5 +154,9 @@
   "paymentDeleted": "Payment voided",
   "paymentVoided": "Voided",
   "paymentAlreadyPaid": "This purchase is already paid.",
-  "payable": "Payable"
+  "payable": "Payable",
+  "editPurchase": "Edit purchase",
+  "editPurchaseDescription": "Edit supplier, document, description, due date and who bought it. Products, amount and payments do not change.",
+  "purchaseUpdated": "Purchase updated",
+  "purchaseUpdateFailed": "Could not update the purchase"
 }

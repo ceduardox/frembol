@@ -154,5 +154,9 @@
   "paymentDeleted": "Abono anulado",
   "paymentVoided": "Anulado",
   "paymentAlreadyPaid": "Esta compra ya está pagada.",
-  "payable": "Por pagar"
+  "payable": "Por pagar",
+  "editPurchase": "Editar compra",
+  "editPurchaseDescription": "Edita proveedor, documento, descripción, vencimiento y quién compró. Los productos, el monto y los abonos no cambian.",
+  "purchaseUpdated": "Compra actualizada",
+  "purchaseUpdateFailed": "No se pudo actualizar la compra"
 }

@@ -5,7 +5,10 @@ import {
   getPayables,
 } from '@/features/expenses/Actions/purchaseActions'
 import { getSuppliers } from '@/features/expenses/Actions/supplierActions'
-import { getInventoryPartsList } from '@/features/inventory/Actions/inventoryActions'
+import {
+  getInventoryCategories,
+  getInventoryPartsList,
+} from '@/features/inventory/Actions/inventoryActions'
 import { PageHeader } from '@/components/page-header'
 import { ExpensesClient } from './expenses-client'
 import type {
@@ -20,15 +23,23 @@ export default async function ExpensesPage() {
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   const to = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`
 
-  const [result, purchasesResult, payablesResult, suppliersResult, inventoryResult, peopleResult] =
-    await Promise.all([
-      getExpenses({ from, to }),
-      getInventoryPurchases({ from, to }),
-      getPayables().catch(() => ({ success: false as const, data: null })),
-      getSuppliers().catch(() => ({ success: false as const, data: null })),
-      getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
-      getExpensePeople().catch(() => ({ success: false as const, data: null })),
-    ])
+  const [
+    result,
+    purchasesResult,
+    payablesResult,
+    suppliersResult,
+    inventoryResult,
+    categoriesResult,
+    peopleResult,
+  ] = await Promise.all([
+    getExpenses({ from, to }),
+    getInventoryPurchases({ from, to }),
+    getPayables().catch(() => ({ success: false as const, data: null })),
+    getSuppliers().catch(() => ({ success: false as const, data: null })),
+    getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
+    getInventoryCategories().catch(() => ({ success: false as const, data: null })),
+    getExpensePeople().catch(() => ({ success: false as const, data: null })),
+  ])
   const initialPeople =
     peopleResult.success && peopleResult.data
       ? peopleResult.data.map((person) => ({ id: person.id, name: person.name }))
@@ -58,6 +69,8 @@ export default async function ExpensesPage() {
           todayKey: to,
           todayIso: to,
         }
+  const inventoryCategories =
+    categoriesResult.success && categoriesResult.data ? categoriesResult.data : []
   const inventoryParts =
     inventoryResult.success && inventoryResult.data
       ? inventoryResult.data.map((part) => ({
@@ -81,6 +94,7 @@ export default async function ExpensesPage() {
           initialSuppliers={initialSuppliers}
           initialPayables={initialPayables}
           inventoryParts={inventoryParts}
+          inventoryCategories={inventoryCategories}
           initialPeople={initialPeople}
           initialFrom={from}
           initialTo={to}

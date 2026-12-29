@@ -71,7 +71,11 @@ import {
   setSupplierActive,
   updateSupplier,
 } from '@/features/expenses/Actions/supplierActions'
-import { getInventoryPartsList } from '@/features/inventory/Actions/inventoryActions'
+import {
+  getInventoryCategories,
+  getInventoryPartsList,
+} from '@/features/inventory/Actions/inventoryActions'
+import { PartCategoryCombobox } from '@/features/inventory/Components/PartCategoryCombobox'
 import {
   addExpensePerson,
   deleteExpensePerson,
@@ -82,6 +86,7 @@ import { ExpenseCategoryCombobox } from '@/features/expenses/Components/ExpenseC
 import { ExpensePaymentMethodCombobox } from '@/features/expenses/Components/ExpensePaymentMethodCombobox'
 import { SupplierCombobox } from '@/features/expenses/Components/SupplierCombobox'
 import { PurchasePaymentsDialog } from '@/features/expenses/Components/PurchasePaymentsDialog'
+import { EditPurchaseDialog } from '@/features/expenses/Components/EditPurchaseDialog'
 import type {
   PayablesData,
   PurchaseRow,
@@ -153,6 +158,7 @@ export function ExpensesClient({
   initialSuppliers = [],
   initialPayables,
   inventoryParts,
+  inventoryCategories = [],
   initialPeople = [],
   initialFrom,
   initialTo,
@@ -166,6 +172,7 @@ export function ExpensesClient({
   initialSuppliers?: SupplierRow[]
   initialPayables: PayablesData
   inventoryParts: InventoryOption[]
+  inventoryCategories?: string[]
   initialPeople?: ExpensePerson[]
   initialFrom: string
   initialTo: string
@@ -212,7 +219,12 @@ export function ExpensesClient({
   const [payables, setPayables] = useState<PayablesData>(initialPayables)
   const [paymentPurchase, setPaymentPurchase] = useState<PurchaseRow | null>(null)
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
+  const [editPurchase, setEditPurchase] = useState<PurchaseRow | null>(null)
+  const [editPurchaseDialogOpen, setEditPurchaseDialogOpen] = useState(false)
   const [inventoryOptions, setInventoryOptions] = useState(inventoryParts)
+  const [inventoryCategoryOptions, setInventoryCategoryOptions] = useState(
+    inventoryCategories
+  )
   const [from, setFrom] = useState(initialFrom)
   const [to, setTo] = useState(initialTo)
   const [spentByFilter, setSpentByFilter] = useState('')
@@ -348,22 +360,29 @@ export function ExpensesClient({
     rangeTo: string,
     person: string = spentByFilter
   ) => {
-    const [result, purchasesResult, inventoryResult, payablesResult, suppliersResult] =
-      await Promise.all([
-        getExpenses({
-          from: rangeFrom,
-          to: rangeTo,
-          spentBy: person || undefined,
-        }),
-        getInventoryPurchases({
-          from: rangeFrom,
-          to: rangeTo,
-          spentBy: person || undefined,
-        }),
-        getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
-        getPayables().catch(() => ({ success: false as const, data: null })),
-        getSuppliers().catch(() => ({ success: false as const, data: null })),
-      ])
+    const [
+      result,
+      purchasesResult,
+      inventoryResult,
+      categoriesResult,
+      payablesResult,
+      suppliersResult,
+    ] = await Promise.all([
+      getExpenses({
+        from: rangeFrom,
+        to: rangeTo,
+        spentBy: person || undefined,
+      }),
+      getInventoryPurchases({
+        from: rangeFrom,
+        to: rangeTo,
+        spentBy: person || undefined,
+      }),
+      getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
+      getInventoryCategories().catch(() => ({ success: false as const, data: null })),
+      getPayables().catch(() => ({ success: false as const, data: null })),
+      getSuppliers().catch(() => ({ success: false as const, data: null })),
+    ])
     if (result.success && result.data) {
       setExpenses(result.data.expenses)
       setTotal(result.data.total)
@@ -381,9 +400,6 @@ export function ExpensesClient({
     if (payablesResult.success && payablesResult.data) {
       setPayables(payablesResult.data as PayablesData)
     }
-    if (suppliersResult.success && suppliersResult.data) {
-      setSuppliers(suppliersResult.data as SupplierRow[])
-    }
     if (inventoryResult.success && inventoryResult.data) {
       setInventoryOptions(
         inventoryResult.data.map((part) => ({
@@ -396,6 +412,12 @@ export function ExpensesClient({
           unitCost: part.unitCost,
         }))
       )
+    }
+    if (categoriesResult.success && categoriesResult.data) {
+      setInventoryCategoryOptions(categoriesResult.data)
+    }
+    if (suppliersResult.success && suppliersResult.data) {
+      setSuppliers(suppliersResult.data as SupplierRow[])
     }
   }
 
@@ -753,6 +775,11 @@ export function ExpensesClient({
     setPaymentDialogOpen(true)
   }
 
+  const openEditPurchaseDialog = (purchase: PurchaseRow) => {
+    setEditPurchase(purchase)
+    setEditPurchaseDialogOpen(true)
+  }
+
   const hasActivePayments = (purchase: PurchaseRow) =>
     (purchase.payments ?? []).some((payment) => !payment.voidedAt)
 
@@ -954,101 +981,42 @@ export function ExpensesClient({
         </Button>
       </div>
 
-      <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
-        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="bg-primary/10 text-primary ring-primary/15 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                {t('operatingTotal')}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {formatDate(new Date(`${from}T12:00:00`))} —{' '}
-                {formatDate(new Date(`${to}T12:00:00`))}
-                {spentByFilter ? ` · ${spentByFilter}` : ''}
-              </p>
-            </div>
-          </div>
-          <p className="text-xl font-bold tabular-nums">{formatCurrency(total)}</p>
-        </div>
-        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
-              <Package className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                {t('purchaseTotal')}
-              </p>
-              <p className="text-muted-foreground text-xs">{t('inventoryTab')}</p>
-            </div>
-          </div>
-          <p className="text-xl font-bold tabular-nums">{formatCurrency(purchasesTotal)}</p>
-        </div>
-        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="bg-emerald-500/10 text-emerald-600 ring-emerald-500/20 dark:text-emerald-400 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                {t('totalDisbursed')}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {t('operatingTotal')} + {t('paidPurchases')}
-              </p>
-            </div>
-          </div>
-          <p className="text-xl font-bold tabular-nums">
-            {formatCurrency(total + purchasesPaidTotal)}
-          </p>
-        </div>
-        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-400">
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                {t('paidPurchases')}
-              </p>
-              <p className="text-muted-foreground text-xs">{t('inventoryTab')}</p>
-            </div>
-          </div>
-          <p className="text-xl font-bold tabular-nums">
-            {formatCurrency(purchasesPaidTotal)}
-          </p>
-        </div>
-        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div
-              className={cn(
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1',
-                payables.totals.overdue > 0.005
-                  ? 'bg-rose-500/10 text-rose-600 ring-rose-500/20 dark:text-rose-400'
-                  : 'bg-amber-500/10 text-amber-600 ring-amber-500/20 dark:text-amber-400'
-              )}
-            >
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                {t('payable')}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {t('payablesDescription', { count: payables.totals.count })}
-                {payables.totals.overdue > 0.005
-                  ? ` · ${t('overdue')}: ${formatCurrency(payables.totals.overdue)}`
-                  : ''}
-              </p>
-            </div>
-          </div>
-          <p className="text-xl font-bold tabular-nums">
-            {formatCurrency(payables.totals.total)}
-          </p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
+        <ExpenseStatCard
+          icon={Wallet}
+          tone="primary"
+          label={t('operatingTotal')}
+          value={formatCurrency(total)}
+          hint={`${formatDate(new Date(`${from}T12:00:00`))} - ${formatDate(new Date(`${to}T12:00:00`))}${spentByFilter ? ` · ${spentByFilter}` : ''}`}
+        />
+        <ExpenseStatCard
+          icon={Package}
+          tone="sky"
+          label={t('purchaseTotal')}
+          value={formatCurrency(purchasesTotal)}
+          hint={t('inventoryTab')}
+        />
+        <ExpenseStatCard
+          icon={Wallet}
+          tone="emerald"
+          label={t('totalDisbursed')}
+          value={formatCurrency(total + purchasesPaidTotal)}
+          hint={`${t('operatingTotal')} + ${t('paidPurchases')}`}
+        />
+        <ExpenseStatCard
+          icon={Wallet}
+          tone="emerald"
+          label={t('paidPurchases')}
+          value={formatCurrency(purchasesPaidTotal)}
+          hint={t('inventoryTab')}
+        />
+        <ExpenseStatCard
+          icon={Wallet}
+          tone={payables.totals.overdue > 0.005 ? 'rose' : 'amber'}
+          label={t('payable')}
+          value={formatCurrency(payables.totals.total)}
+          hint={`${t('payablesDescription', { count: payables.totals.count })}${payables.totals.overdue > 0.005 ? ` · ${t('overdue')}: ${formatCurrency(payables.totals.overdue)}` : ''}`}
+        />
       </div>
 
       <AppCard
@@ -1074,6 +1042,8 @@ export function ExpensesClient({
         {expenses.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">{t('empty')}</p>
         ) : (
+          <>
+          <div className="hidden md:block">
           <Table className="text-xs">
             <TableHeader sticky>
               <TableRow>
@@ -1149,6 +1119,69 @@ export function ExpensesClient({
               ))}
             </TableBody>
           </Table>
+          </div>
+          <div className="space-y-3 p-3 md:hidden">
+            {expenses.map((expense) => (
+              <div
+                key={expense.id}
+                className="from-sky-500/[0.07] to-card space-y-3 rounded-2xl border border-sky-500/25 bg-gradient-to-br p-3.5 shadow-sm ring-1 ring-sky-500/10"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {expense.description || categoryLabel(expense.category)}
+                    </p>
+                    <p className="text-muted-foreground text-[11px]">
+                      {categoryLabel(expense.category)} · {formatDate(expense.date)}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-sm font-bold tabular-nums">
+                    {formatCurrency(expense.amount)}
+                  </p>
+                </div>
+                <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                  {expense.paymentMethod && (
+                    <span>{paymentMethodLabel(expense.paymentMethod)}</span>
+                  )}
+                  {expense.spentBy && <span>{expense.spentBy}</span>}
+                  {expense.receiptUrl && (
+                    <a
+                      href={expense.receiptUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary inline-flex items-center gap-1"
+                    >
+                      <FileText className="h-3 w-3" />
+                      {t('receipt')}
+                    </a>
+                  )}
+                </div>
+                <div className="flex justify-end gap-2 border-t pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8"
+                    onClick={() => openEdit(expense)}
+                    disabled={isPending}
+                  >
+                    <Pencil className="mr-1 h-3.5 w-3.5" />
+                    {tc('buttons.edit')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive h-8"
+                    onClick={() => handleDelete(expense)}
+                    disabled={isPending}
+                  >
+                    <Trash2 className="mr-1 h-3.5 w-3.5" />
+                    {tc('buttons.delete')}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
       </AppCard>
 
@@ -1163,6 +1196,8 @@ export function ExpensesClient({
         {purchases.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">{t('empty')}</p>
         ) : (
+          <>
+          <div className="hidden md:block">
           <Table className="text-xs">
             <TableHeader sticky>
               <TableRow>
@@ -1304,6 +1339,166 @@ export function ExpensesClient({
               ))}
             </TableBody>
           </Table>
+          </div>
+          <div className="space-y-3 p-3 md:hidden">
+            {purchases.map((purchase) => (
+              <div
+                key={purchase.id}
+                className={cn(
+                  'space-y-3 rounded-2xl border p-3.5 shadow-sm ring-1 ring-sky-500/10',
+                  purchase.status === 'voided'
+                    ? 'bg-muted/30 border-border/60 opacity-65'
+                    : purchase.paymentStatus === 'paid'
+                      ? 'border-emerald-500/25 bg-emerald-500/[0.04]'
+                      : purchase.overdue
+                        ? 'border-rose-500/30 bg-rose-500/[0.05]'
+                        : purchase.paymentStatus === 'partial'
+                          ? 'border-sky-500/25 bg-sky-500/[0.04]'
+                          : 'border-amber-500/25 bg-amber-500/[0.04]'
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {purchase.supplier || '-'}
+                    </p>
+                    <p className="text-muted-foreground text-[11px]">
+                      {formatDate(purchase.date)}
+                      {purchase.documentNumber ? ` · ${purchase.documentNumber}` : ''}
+                    </p>
+                    {purchase.description && (
+                      <p className="text-muted-foreground mt-0.5 line-clamp-2 text-[11px]">
+                        {purchase.description}
+                      </p>
+                    )}
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'shrink-0 text-[10px]',
+                      purchase.status === 'voided'
+                        ? 'text-muted-foreground'
+                        : purchase.paymentStatus === 'paid'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                          : purchase.overdue
+                            ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                            : purchase.paymentStatus === 'partial'
+                              ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                              : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                    )}
+                  >
+                    {purchaseStatusLabel(purchase)}
+                  </Badge>
+                </div>
+
+                <div className="space-y-1 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-2.5 text-[11px]">
+                  {purchase.items.map((item) => (
+                    <p key={item.id} className="flex justify-between gap-2">
+                      <span className="truncate">
+                        {item.name} × {item.quantity}
+                      </span>
+                      <span className="text-muted-foreground shrink-0 tabular-nums">
+                        {formatCurrency(item.unitCost * item.quantity)}
+                      </span>
+                    </p>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-2 text-center text-xs">
+                  <div>
+                    <p className="text-muted-foreground text-[10px] uppercase">
+                      {t('total')}
+                    </p>
+                    <p className="font-semibold tabular-nums">
+                      {formatCurrency(purchase.amount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground text-[10px] uppercase">
+                      {t('paid')}
+                    </p>
+                    <p className="font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
+                      {formatCurrency(purchase.paidAmount)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground text-[10px] uppercase">
+                      {t('balance')}
+                    </p>
+                    <p className="font-bold text-amber-700 tabular-nums dark:text-amber-300">
+                      {formatCurrency(purchase.balance)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="outline" className="text-[10px]">
+                    {purchase.purchaseType === 'credit'
+                      ? t('purchaseCredit')
+                      : t('purchaseCash')}
+                  </Badge>
+                  {purchase.dueDateKey && purchase.balance > 0.005 && (
+                    <span className="text-muted-foreground text-[10px]">
+                      {t('dueDate')}: {formatDate(purchase.dueDateKey)}
+                    </span>
+                  )}
+                  {purchase.status === 'voided' && purchase.voidReason && (
+                    <span className="text-destructive text-[10px]">
+                      {purchase.voidReason}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-2 border-t pt-2">
+                  {purchase.status === 'posted' && purchase.balance > 0.005 && (
+                    <Button
+                      size="sm"
+                      className="h-8 flex-1 text-xs"
+                      onClick={() => openPaymentDialog(purchase)}
+                      disabled={isPending}
+                    >
+                      {t('registerPayment')}
+                    </Button>
+                  )}
+                  {purchase.purchaseType === 'credit' && (
+                    <>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() => openEditPurchaseDialog(purchase)}
+                        disabled={isPending}
+                        aria-label={t('editPurchase')}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() => openPaymentDialog(purchase)}
+                        disabled={isPending}
+                      >
+                        {t('viewPayments')}
+                      </Button>
+                    </>
+                  )}
+                  {purchase.status === 'posted' && canVoidPurchase(purchase) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive h-8 text-xs"
+                      onClick={() => handleVoidPurchase(purchase)}
+                      disabled={isPending}
+                    >
+                      {t('voidPurchase')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
       </AppCard>
 
@@ -1408,23 +1603,46 @@ export function ExpensesClient({
                         )}
                       </TableCell>
                       <TableCell>
-                        <Button
-                          size="sm"
-                          className="h-7 w-full text-xs"
-                          onClick={() => openPaymentDialog(purchase)}
-                          disabled={isPending}
-                        >
-                          {t('registerPayment')}
-                        </Button>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => openEditPurchaseDialog(purchase)}
+                            disabled={isPending}
+                            aria-label={t('editPurchase')}
+                            title={t('editPurchase')}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="h-7 text-xs"
+                            onClick={() => openPaymentDialog(purchase)}
+                            disabled={isPending}
+                          >
+                            {t('registerPayment')}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
-            <div className="divide-y md:hidden">
+            <div className="space-y-3 p-3 md:hidden">
               {payables.rows.map((purchase) => (
-                <div key={purchase.id} className="space-y-2 p-3">
+                <div
+                  key={purchase.id}
+                  className={cn(
+                    'space-y-3 rounded-2xl border p-3.5 shadow-sm ring-1 ring-sky-500/10',
+                    purchase.overdue
+                      ? 'border-rose-500/30 bg-rose-500/[0.05]'
+                      : purchase.paymentStatus === 'partial'
+                        ? 'border-sky-500/25 bg-sky-500/[0.04]'
+                        : 'border-amber-500/25 bg-amber-500/[0.04]'
+                  )}
+                >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold">
@@ -1448,7 +1666,7 @@ export function ExpensesClient({
                       {purchaseStatusLabel(purchase)}
                     </Badge>
                   </div>
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="grid grid-cols-3 gap-2 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-2 text-center text-xs">
                     <div>
                       <p className="text-muted-foreground text-[10px] uppercase">
                         {t('total')}
@@ -1474,14 +1692,26 @@ export function ExpensesClient({
                       </p>
                     </div>
                   </div>
-                  <Button
-                    className="w-full"
-                    size="sm"
-                    onClick={() => openPaymentDialog(purchase)}
-                    disabled={isPending}
-                  >
-                    {t('registerPayment')}
-                  </Button>
+                  <div className="flex gap-2 border-t pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      onClick={() => openEditPurchaseDialog(purchase)}
+                      disabled={isPending}
+                      aria-label={t('editPurchase')}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      className="flex-1"
+                      size="sm"
+                      onClick={() => openPaymentDialog(purchase)}
+                      disabled={isPending}
+                    >
+                      {t('registerPayment')}
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1918,12 +2148,18 @@ export function ExpensesClient({
                                 }
                                 className="h-9"
                               />
-                              <Input
-                                placeholder={t('category')}
+                              <PartCategoryCombobox
                                 value={item.category}
-                                onChange={(event) =>
-                                  updatePurchaseItem(index, { category: event.target.value })
+                                categories={[
+                                  ...new Set(
+                                    [...inventoryCategoryOptions, item.category].filter(Boolean)
+                                  ),
+                                ].sort((a, b) => a.localeCompare(b))}
+                                onChange={(value) =>
+                                  updatePurchaseItem(index, { category: value })
                                 }
+                                placeholder={t('category')}
+                                disabled={isPending}
                                 className="h-9"
                               />
                               <Input
@@ -2328,6 +2564,24 @@ export function ExpensesClient({
         </DialogContent>
       </Dialog>
 
+      <EditPurchaseDialog
+        open={editPurchaseDialogOpen}
+        onOpenChange={(openState) => {
+          setEditPurchaseDialogOpen(openState)
+          if (!openState) setEditPurchase(null)
+        }}
+        purchase={editPurchase}
+        suppliers={suppliers}
+        people={peopleNames}
+        onCreatePerson={createExpensePerson}
+        onCreateSupplier={createSupplier}
+        onSaved={async () => {
+          await loadRange(from, to, spentByFilter)
+          setEditPurchaseDialogOpen(false)
+          setEditPurchase(null)
+        }}
+      />
+
       <PurchasePaymentsDialog
         open={paymentDialogOpen}
         onOpenChange={(openState) => {
@@ -2354,15 +2608,60 @@ export function ExpensesClient({
   )
 }
 
+type ExpenseStatTone = 'primary' | 'sky' | 'emerald' | 'amber' | 'rose'
 
+const expenseStatTone: Record<ExpenseStatTone, string> = {
+  primary: 'bg-primary/10 text-primary ring-primary/15',
+  sky: 'bg-sky-500/10 text-sky-600 ring-sky-500/20 dark:text-sky-400',
+  emerald:
+    'bg-emerald-500/10 text-emerald-600 ring-emerald-500/20 dark:text-emerald-400',
+  amber:
+    'bg-amber-500/10 text-amber-600 ring-amber-500/20 dark:text-amber-400',
+  rose: 'bg-rose-500/10 text-rose-600 ring-rose-500/20 dark:text-rose-400',
+}
 
-
-
-
-
-
-
-
-
-
-
+function ExpenseStatCard({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone = 'primary',
+}: {
+  icon: typeof Wallet
+  label: string
+  value: string
+  hint?: string
+  tone?: ExpenseStatTone
+}) {
+  return (
+    <div className="bg-card relative min-w-0 overflow-hidden rounded-2xl border p-3.5 shadow-sm transition-colors hover:border-primary/30 sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-muted-foreground line-clamp-2 text-[10px] leading-tight font-semibold tracking-wide uppercase sm:text-[11px]">
+          {label}
+        </p>
+        <div
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 sm:h-9 sm:w-9',
+            expenseStatTone[tone]
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </div>
+      </div>
+      <p
+        className="mt-2 text-lg leading-tight font-bold break-words tabular-nums sm:text-2xl"
+        title={value}
+      >
+        {value}
+      </p>
+      {hint && (
+        <p
+          className="text-muted-foreground mt-1 line-clamp-2 text-[10px] leading-snug sm:text-[11px]"
+          title={hint}
+        >
+          {hint}
+        </p>
+      )}
+    </div>
+  )
+}

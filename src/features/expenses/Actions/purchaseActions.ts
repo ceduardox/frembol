@@ -463,6 +463,108 @@ export async function createInventoryPurchase(input: unknown) {
   )
 }
 
+const updatePurchaseSchema = z.object({
+  id: z.string().min(1),
+  supplierId: z.string().trim().optional().nullable(),
+  supplier: z.string().trim().max(160).optional(),
+  documentNumber: z.string().trim().max(120).optional().nullable(),
+  description: z.string().trim().max(300).optional().nullable(),
+  dueDate: z.string().trim().optional().nullable(),
+  spentBy: z.string().trim().max(120).optional().nullable(),
+})
+
+export async function updateInventoryPurchase(input: unknown) {
+  const data = updatePurchaseSchema.parse(input)
+  return withAuth(
+    async ({ organizationId }) => {
+      const timeZone = await workshopTimeZone(organizationId)
+      await db.$transaction(
+        async (tx) => {
+          const locked = await tx.$queryRaw<
+            {
+              id: string
+              date: Date
+              purchaseType: string
+              status: string
+              supplierId: string | null
+            }[]
+          >(Prisma.sql`
+            SELECT id, date, "purchaseType", status, "supplierId"
+            FROM "public"."expenses"
+            WHERE id = ${data.id}
+              AND "organizationId" = ${organizationId}
+              AND kind = 'inventory_purchase'
+            FOR UPDATE
+          `)
+          const expense = locked[0]
+          if (!expense) throw new Error('Compra no encontrada')
+          if (expense.status === 'voided') throw new Error('La compra está anulada')
+
+          let dueDate: Date | null = null
+          if (data.dueDate) {
+            dueDate = atLocalNoon(data.dueDate, timeZone)
+            if (zonedDayKey(dueDate, timeZone) < zonedDayKey(expense.date, timeZone)) {
+              throw new Error('El vencimiento no puede ser anterior a la fecha de compra')
+            }
+          }
+
+          let supplier: { id: string; name: string } | null = null
+          if (data.supplierId && data.supplierId === expense.supplierId) {
+            const current = await tx.supplier.findFirst({
+              where: { id: data.supplierId, organizationId },
+              select: { id: true, name: true, isActive: true },
+            })
+            if (!current) throw new Error('Proveedor no encontrado')
+            supplier = { id: current.id, name: current.name }
+          } else {
+            supplier = await resolveSupplier(
+              tx,
+              organizationId,
+              data.supplierId,
+              data.supplier
+            )
+          }
+          if (expense.purchaseType === 'credit' && !supplier) {
+            throw new Error('Selecciona o crea un proveedor para comprar a crédito')
+          }
+
+          await tx.expense.update({
+            where: { id: expense.id },
+            data: {
+              ...(data.documentNumber !== undefined
+                ? { documentNumber: data.documentNumber?.trim() || null }
+                : {}),
+              ...(data.description !== undefined
+                ? { description: data.description?.trim() || null }
+                : {}),
+              ...(data.spentBy !== undefined
+                ? { spentBy: data.spentBy?.trim() || null }
+                : {}),
+              ...(data.dueDate !== undefined ? { dueDate } : {}),
+              ...(supplier
+                ? { supplierId: supplier.id, supplier: supplier.name }
+                : data.supplierId !== undefined || data.supplier !== undefined
+                  ? { supplierId: null, supplier: null }
+                  : {}),
+            },
+          })
+        },
+        { timeout: 30000, maxWait: 10000 }
+      )
+
+      revalidatePath('/expenses')
+      revalidatePath('/reports')
+      revalidatePath('/inventory')
+      return { id: data.id }
+    },
+    {
+      requiredPermissions: [
+        { action: PermissionAction.MANAGE, subject: PermissionSubject.REPORTS },
+      ],
+    }
+  )
+}
+
 export async function addPurchasePayment(input: unknown) {
   const data = addPaymentSchema.parse(input)
   return withAuth(

@@ -554,7 +554,7 @@ export default function BillingClient({
       {/* Summary Cards — hidden below md so the invoice list is what a phone
           or portrait tablet opens on. */}
       <div className="hidden shrink-0 gap-3 md:grid md:grid-cols-3">
-        <Card>
+        <Card className="border-sky-500/20 from-sky-500/[0.07] to-card bg-gradient-to-br shadow-sm ring-1 ring-sky-500/10">
           <CardContent className="flex items-center gap-3 px-4 py-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-500/10">
               <DollarSign className="h-4 w-4 text-blue-600" />
@@ -566,7 +566,7 @@ export default function BillingClient({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-sky-500/20 from-sky-500/[0.07] to-card bg-gradient-to-br shadow-sm ring-1 ring-sky-500/10">
           <CardContent className="flex items-center gap-3 px-4 py-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
@@ -578,7 +578,7 @@ export default function BillingClient({
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-sky-500/20 from-sky-500/[0.07] to-card bg-gradient-to-br shadow-sm ring-1 ring-sky-500/10">
           <CardContent className="flex items-center gap-3 px-4 py-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10">
               <AlertCircle className="h-4 w-4 text-red-600" />
@@ -882,7 +882,7 @@ export default function BillingClient({
       </div>
 
       {/* Card list (phones + small tablets) - only this scrolls */}
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto md:hidden">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto md:hidden">
         {data.records.length === 0
           ? emptyState(false)
           : data.records.map((record) => {
@@ -892,7 +892,7 @@ export default function BillingClient({
                   key={record.id}
                   type="button"
                   onClick={() => handleRowClick(record)}
-                  className="w-full rounded-lg border bg-card p-3 text-left active:bg-muted/50"
+                  className="from-sky-500/[0.07] to-card w-full rounded-2xl border border-sky-500/20 bg-gradient-to-br p-3.5 text-left shadow-sm ring-1 ring-sky-500/10 active:bg-sky-500/[0.08]"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0 flex-1 truncate font-medium">{record.title}</span>
@@ -932,7 +932,7 @@ export default function BillingClient({
 
       {/* Table (md and up) - only the rows scroll */}
       <div
-        className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-md border md:flex"
+        className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-sky-500/20 shadow-sm ring-1 ring-sky-500/10 md:flex"
         {...tableNav.containerProps}
       >
         <Table

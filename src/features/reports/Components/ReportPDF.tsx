@@ -13,8 +13,9 @@ import type {
   TaxReport,
   PastDueInvoicesReport,
   VehicleReportData,
+  PeopleCashReport,
 } from '../Schema/reportTypes'
-import { formatCurrency } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
 
 // --------------- fonts ---------------
 
@@ -150,6 +151,7 @@ interface ReportPDFProps {
   taxData?: TaxReport | null
   pastDueData?: PastDueInvoicesReport | null
   vehicleData?: VehicleReportData | null
+  peopleData?: PeopleCashReport | null
 }
 
 type ReportStyles = ReturnType<typeof createReportStyles>
@@ -299,6 +301,7 @@ export function ReportPDF({
   taxData,
   pastDueData,
   vehicleData,
+  peopleData,
   organizationName,
 }: ReportPDFProps) {
   const fmt = (n: number) => formatCurrency(n, currencyCode, currencyFormat)
@@ -1011,6 +1014,98 @@ export function ReportPDF({
               />
             </View>
           )}
+          <PageFooter s={s} />
+        </Page>
+      )}
+
+      {/* ==================== PEOPLE ==================== */}
+      {peopleData && (
+        <Page size="A4" style={s.page}>
+          <ReportHeader
+            title={l.peopleSection || 'Collections and expenses by person'}
+            subtitle={l.peopleSubtitle || ''}
+          />
+          <SummaryCards
+            s={s}
+            items={[
+              {
+                label: l.peopleReceived || 'Collected',
+                value: fmt(peopleData.totals.received),
+              },
+              {
+                label: l.peopleSpentTotal || 'Total spent',
+                value: fmt(peopleData.totals.spentTotal),
+              },
+              {
+                label: l.peopleNet || 'Net',
+                value: fmt(peopleData.totals.net),
+              },
+            ]}
+          />
+
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>{l.peopleSection || 'People'}</Text>
+            {peopleData.people.length === 0 ? (
+              <Text style={{ color: gray, fontSize: 9 }}>
+                {l.peopleEmpty || 'No collections or expenses in this range.'}
+              </Text>
+            ) : (
+              <TableBlock
+                s={s}
+                headers={[
+                  l.peoplePerson || 'Person',
+                  l.peopleReceived || 'Collected',
+                  l.peopleSpentOperating || 'Operating expenses',
+                  l.peopleSpentInventory || 'Inventory purchases',
+                  l.peopleSpentTotal || 'Total spent',
+                  l.peopleNet || 'Net',
+                ]}
+                widths={[22, 15, 16, 16, 15, 16]}
+                rows={peopleData.people.map((person) => [
+                  person.name || l.peopleUnassigned || 'Unassigned',
+                  fmt(person.received),
+                  fmt(person.spentOperating),
+                  fmt(person.spentInventory),
+                  fmt(person.spentTotal),
+                  fmt(person.net),
+                ])}
+              />
+            )}
+          </View>
+
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>
+              {l.peopleTransactions || 'Period transactions'}
+            </Text>
+            {peopleData.transactions.length === 0 ? (
+              <Text style={{ color: gray, fontSize: 9 }}>
+                {l.peopleEmpty || 'No collections or expenses in this range.'}
+              </Text>
+            ) : (
+              <TableBlock
+                s={s}
+                headers={[
+                  l.peopleDate || 'Date',
+                  l.peoplePerson || 'Person',
+                  l.peopleType || 'Type',
+                  l.peopleDetail || 'Detail',
+                  l.peopleAmount || 'Amount',
+                ]}
+                widths={[13, 16, 16, 37, 18]}
+                rows={peopleData.transactions.map((tx) => [
+                  formatDate(tx.date, 'MMM d, yyyy'),
+                  tx.person || l.peopleUnassigned || 'Unassigned',
+                  tx.type === 'payment'
+                    ? l.peopleTypePayment || 'Collection'
+                    : tx.type === 'inventory'
+                      ? l.peopleTypeInventory || 'Inventory purchase'
+                      : l.peopleTypeOperating || 'Operating expense',
+                  tx.description || '-',
+                  fmt(tx.amount),
+                ])}
+              />
+            )}
+          </View>
           <PageFooter s={s} />
         </Page>
       )}

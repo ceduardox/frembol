@@ -756,6 +756,25 @@ export default function ReportsClient({
         quantity: t('pdf.quantity'),
         minQuantity: t('pdf.minQuantity'),
         unitCost: t('pdf.unitCost'),
+        peopleSection: t('people.title'),
+        peopleSubtitle: t('people.description'),
+        peopleAllPeople: t('people.allPeople'),
+        peopleReceived: t('people.received'),
+        peopleSpentOperating: t('people.spentOperating'),
+        peopleSpentInventory: t('people.spentInventory'),
+        peopleSpentTotal: t('people.spentTotal'),
+        peopleNet: t('people.net'),
+        peoplePerson: t('people.person'),
+        peopleTransactions: t('people.transactions'),
+        peopleType: t('people.type'),
+        peopleDetail: t('people.detail'),
+        peopleAmount: t('people.amount'),
+        peopleDate: t('people.date'),
+        peopleTypePayment: t('people.typePayment'),
+        peopleTypeOperating: t('people.typeOperating'),
+        peopleTypeInventory: t('people.typeInventory'),
+        peopleUnassigned: t('people.unassigned'),
+        peopleEmpty: t('people.empty'),
         vehiclesSection: t('pdf.vehiclesSection'),
         vehicleLabel: t('pdf.vehicleLabel'),
         totalCost: t('pdf.totalCost'),
@@ -793,6 +812,7 @@ export default function ReportsClient({
           inventory: ['inventoryData', inventoryData],
           technicians: ['technicianData', technicianData],
           parts: ['partsData', partsData],
+          people: ['peopleData', peopleData],
           'job-analytics': ['jobAnalyticsData', jobAnalyticsData],
           retention: ['retentionData', retentionData],
           vehicles: ['vehicleData', vehicleData],
@@ -1216,19 +1236,21 @@ export default function ReportsClient({
               </>
             )}
           </Button>
-          {hasData && activeTab !== 'people' && (
+          {hasData && (
             <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={handleExport}
-                aria-label={t('actions.csv')}
-                title={t('actions.csv')}
-                className="h-9 w-9 p-0 md:h-8 md:w-auto md:px-3"
-              >
-                <Download className="h-4 w-4 md:mr-1.5 md:h-3.5 md:w-3.5" />
-                <span className="hidden md:inline">{t('actions.csv')}</span>
-              </Button>
+              {activeTab !== 'people' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExport}
+                  aria-label={t('actions.csv')}
+                  title={t('actions.csv')}
+                  className="h-9 w-9 p-0 md:h-8 md:w-auto md:px-3"
+                >
+                  <Download className="h-4 w-4 md:mr-1.5 md:h-3.5 md:w-3.5" />
+                  <span className="hidden md:inline">{t('actions.csv')}</span>
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="outline"
