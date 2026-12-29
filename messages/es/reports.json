@@ -17,7 +17,8 @@
     "clockedTime": "Tiempo registrado",
     "profit": "Rentabilidad",
     "purchases": "Compras",
-    "selectReport": "Seleccionar informe"
+    "selectReport": "Seleccionar informe",
+    "people": "Personas"
   },
   "dateRange": {
     "to": "a",
@@ -495,5 +496,26 @@
       "external": "Externo"
     },
     "yes": "Sí"
+  },
+  "people": {
+    "title": "Cobros y gastos por persona",
+    "description": "Por rango de fechas: cuánto cobró y cuánto gastó cada persona.",
+    "received": "Cobrado",
+    "spentOperating": "Gastos operativos",
+    "spentInventory": "Compras de inventario",
+    "spentTotal": "Total gastado",
+    "net": "Neto",
+    "person": "Persona",
+    "transactions": "Movimientos del período",
+    "type": "Tipo",
+    "detail": "Detalle",
+    "amount": "Monto",
+    "date": "Fecha",
+    "typePayment": "Cobro",
+    "typeOperating": "Gasto operativo",
+    "typeInventory": "Compra de inventario",
+    "unassigned": "Sin asignar",
+    "empty": "No hay cobros ni gastos en este rango.",
+    "allPeople": "Todas las personas"
   }
 }

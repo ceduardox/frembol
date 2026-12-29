@@ -17,7 +17,8 @@
     "clockedTime": "Temps pointé",
     "profit": "Profitability",
     "purchases": "Purchases",
-    "selectReport": "Select report"
+    "selectReport": "Select report",
+    "people": "People"
   },
   "dateRange": {
     "to": "au",
@@ -495,5 +496,26 @@
       "external": "External"
     },
     "yes": "Yes"
+  },
+  "people": {
+    "title": "Collections and spending by person",
+    "description": "For the selected date range: how much each person collected and spent.",
+    "received": "Collected",
+    "spentOperating": "Operating expenses",
+    "spentInventory": "Inventory purchases",
+    "spentTotal": "Total spent",
+    "net": "Net",
+    "person": "Person",
+    "transactions": "Period transactions",
+    "type": "Type",
+    "detail": "Detail",
+    "amount": "Amount",
+    "date": "Date",
+    "typePayment": "Collection",
+    "typeOperating": "Operating expense",
+    "typeInventory": "Inventory purchase",
+    "unassigned": "Unassigned",
+    "empty": "No collections or expenses in this range.",
+    "allPeople": "All people"
   }
 }

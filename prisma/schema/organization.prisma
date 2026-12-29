@@ -104,6 +104,8 @@ model PaymentRecipient {
   id        String  @id @default(cuid())
   name      String
   isActive  Boolean @default(true)
+  canReceive Boolean @default(true)
+  canSpend   Boolean @default(false)
 
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)

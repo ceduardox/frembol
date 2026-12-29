@@ -333,3 +333,35 @@ export interface PartPurchasesReport {
     withoutReceipt: number
   }
 }
+
+export interface PeopleCashPerson {
+  name: string
+  received: number
+  spentOperating: number
+  spentInventory: number
+  spentTotal: number
+  net: number
+  receivedCount: number
+  spentCount: number
+}
+
+export interface PeopleCashTransaction {
+  id: string
+  date: string
+  person: string
+  type: 'payment' | 'operating' | 'inventory'
+  description: string
+  amount: number
+}
+
+export interface PeopleCashReport {
+  people: PeopleCashPerson[]
+  transactions: PeopleCashTransaction[]
+  totals: {
+    received: number
+    spentOperating: number
+    spentInventory: number
+    spentTotal: number
+    net: number
+  }
+}

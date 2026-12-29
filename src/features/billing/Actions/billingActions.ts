@@ -328,7 +328,7 @@ export async function getBillingHistory(params: {
               })
             : Promise.resolve([]),
           db.paymentRecipient.findMany({
-            where: { organizationId, isActive: true },
+            where: { organizationId, isActive: true, canReceive: true },
             select: { name: true },
             orderBy: { name: 'asc' },
           }),

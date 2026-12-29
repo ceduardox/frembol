@@ -80,7 +80,7 @@ export async function GET(request: Request) {
     }),
     resolveWorkshopLocale(),
     db.paymentRecipient.findMany({
-      where: { organizationId: ctx.organizationId, isActive: true },
+      where: { organizationId: ctx.organizationId, isActive: true, canReceive: true },
       select: { name: true },
       orderBy: { name: 'asc' },
     }),

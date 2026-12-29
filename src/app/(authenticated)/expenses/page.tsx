@@ -1,4 +1,5 @@
 import { getExpenses } from '@/features/expenses/Actions/expenseActions'
+import { getExpensePeople } from '@/features/expenses/Actions/expensePersonActions'
 import { getInventoryPurchases } from '@/features/expenses/Actions/purchaseActions'
 import { getInventoryPartsList } from '@/features/inventory/Actions/inventoryActions'
 import { PageHeader } from '@/components/page-header'
@@ -10,11 +11,16 @@ export default async function ExpensesPage() {
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   const to = `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`
 
-  const [result, purchasesResult, inventoryResult] = await Promise.all([
+  const [result, purchasesResult, inventoryResult, peopleResult] = await Promise.all([
     getExpenses({ from, to }),
     getInventoryPurchases({ from, to }),
     getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
+    getExpensePeople().catch(() => ({ success: false as const, data: null })),
   ])
+  const initialPeople =
+    peopleResult.success && peopleResult.data
+      ? peopleResult.data.map((person) => ({ id: person.id, name: person.name }))
+      : []
   const data =
     result.success && result.data
       ? result.data
@@ -44,6 +50,7 @@ export default async function ExpensesPage() {
           initialData={data}
           initialPurchases={purchasesData}
           inventoryParts={inventoryParts}
+          initialPeople={initialPeople}
           initialFrom={from}
           initialTo={to}
         />

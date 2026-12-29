@@ -77,6 +77,7 @@ import {
   getVehicleReport,
   getTechnicianTimeReport,
   getPartPurchasesReport,
+  getPeopleCashReport,
 } from '@/features/reports/Actions/reportActions'
 import { useFormatCurrency } from '@/components/currency-settings-context'
 import type {
@@ -93,6 +94,7 @@ import type {
   VehicleReportData,
   TechnicianTimeReport,
   PartPurchasesReport,
+  PeopleCashReport,
 } from '@/features/reports/Schema/reportTypes'
 import { RevenueBarChart, RevenueTypeDonut } from '@/features/reports/Components/RevenueCharts'
 import { ServiceStatusChart, ServiceTypeDonut } from '@/features/reports/Components/ServiceCharts'
@@ -129,6 +131,7 @@ import {
 import { ReportPDF } from '@/features/reports/Components/ReportPDF'
 import { ReportsProfitTab } from '@/features/reports/Components/ReportsProfitTab'
 import { ReportsPurchasesTab } from '@/features/reports/Components/ReportsPurchasesTab'
+import { ReportsPeopleTab } from '@/features/reports/Components/ReportsPeopleTab'
 import { pdf } from '@react-pdf/renderer'
 
 type ReportTab =
@@ -143,6 +146,7 @@ type ReportTab =
   | 'vehicles'
   | 'profit'
   | 'purchases'
+  | 'people'
 type FinancialSubTab = 'revenue' | 'past-due-invoices' | 'tax'
 type TechnicianSubTab = 'overview' | 'clocked-time'
 type PastDueSortKey = 'customerName' | 'amountDue' | 'daysPastDue'
@@ -168,6 +172,7 @@ const VALID_TABS: ReportTab[] = [
   'vehicles',
   'profit',
   'purchases',
+  'people',
 ]
 const VALID_SUB_TABS: FinancialSubTab[] = ['revenue', 'past-due-invoices', 'tax']
 const VALID_TECH_SUB_TABS: TechnicianSubTab[] = ['overview', 'clocked-time']
@@ -245,6 +250,7 @@ export default function ReportsClient({
   const [technicianData, setTechnicianData] = useState<TechnicianReport | null>(null)
   const [partsData, setPartsData] = useState<PartsUsageReport | null>(null)
   const [purchasesData, setPurchasesData] = useState<PartPurchasesReport | null>(null)
+  const [peopleData, setPeopleData] = useState<PeopleCashReport | null>(null)
   const [jobAnalyticsData, setJobAnalyticsData] = useState<JobAnalyticsReport | null>(null)
   const [retentionData, setRetentionData] = useState<CustomerRetentionReport | null>(null)
   const [taxData, setTaxData] = useState<TaxReport | null>(null)
@@ -324,6 +330,11 @@ export default function ReportsClient({
             if (result.success && result.data) setPurchasesData(result.data)
             break
           }
+          case 'people': {
+            const result = await getPeopleCashReport(dateParams)
+            if (result.success && result.data) setPeopleData(result.data)
+            break
+          }
           case 'job-analytics': {
             const result = await getJobAnalyticsReport(dateParams)
             if (result.success && result.data) setJobAnalyticsData(result.data)
@@ -399,6 +410,7 @@ export default function ReportsClient({
         technicians: technicianData,
         parts: partsData,
         purchases: purchasesData,
+        people: peopleData,
         'job-analytics': jobAnalyticsData,
         retention: retentionData,
         vehicles: vehicleData,
@@ -821,6 +833,7 @@ export default function ReportsClient({
       technicians: technicianSubTab === 'clocked-time' ? technicianTimeData : technicianData,
       parts: partsData,
       purchases: purchasesData,
+      people: peopleData,
       'job-analytics': jobAnalyticsData,
       retention: retentionData,
       vehicles: vehicleData,
@@ -973,6 +986,10 @@ export default function ReportsClient({
               <SelectItem value="purchases">
                 <ShoppingCart className="h-4 w-4" />
                 {t('tabs.purchases')}
+              </SelectItem>
+              <SelectItem value="people">
+                <Users className="h-4 w-4" />
+                {t('tabs.people')}
               </SelectItem>
               <SelectItem value="job-analytics">
                 <CalendarDays className="h-4 w-4" />
@@ -1179,7 +1196,7 @@ export default function ReportsClient({
               </>
             )}
           </Button>
-          {hasData && (
+          {hasData && activeTab !== 'people' && (
             <>
               <Button
                 size="sm"
@@ -1815,6 +1832,12 @@ export default function ReportsClient({
 
       <TabsContent value="profit">
         <ReportsProfitTab currencyCode={currencyCode} currencyFormat="symbol" />
+      </TabsContent>
+
+      <TabsContent value="people">
+        {!loading && peopleData && (
+          <ReportsPeopleTab data={peopleData} currencyCode={currencyCode} />
+        )}
       </TabsContent>
 
       {/* Services Tab */}

@@ -15,6 +15,7 @@ import {
   Plus,
   Trash2,
   Upload,
+  Users,
   Wallet,
   X,
 } from 'lucide-react'
@@ -61,6 +62,12 @@ import {
   voidInventoryPurchase,
 } from '@/features/expenses/Actions/purchaseActions'
 import { getInventoryPartsList } from '@/features/inventory/Actions/inventoryActions'
+import {
+  addExpensePerson,
+  deleteExpensePerson,
+  renameExpensePerson,
+} from '@/features/expenses/Actions/expensePersonActions'
+import { ExpensePersonCombobox } from '@/features/expenses/Components/ExpensePersonCombobox'
 import { ExpenseCategoryCombobox } from '@/features/expenses/Components/ExpenseCategoryCombobox'
 import { ExpensePaymentMethodCombobox } from '@/features/expenses/Components/ExpensePaymentMethodCombobox'
 import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
@@ -135,6 +142,8 @@ type PurchaseRow = {
   items: PurchaseItemRow[]
 }
 
+type ExpensePerson = { id: string; name: string }
+
 type PurchaseDraftItem = {
   inventoryPartId: string
   name: string
@@ -153,12 +162,14 @@ export function ExpensesClient({
   initialData,
   initialPurchases,
   inventoryParts,
+  initialPeople = [],
   initialFrom,
   initialTo,
 }: {
   initialData: ExpensesData
   initialPurchases: { purchases: PurchaseRow[]; total: number }
   inventoryParts: InventoryOption[]
+  initialPeople?: ExpensePerson[]
   initialFrom: string
   initialTo: string
 }) {
@@ -186,6 +197,11 @@ export function ExpensesClient({
   const [expenses, setExpenses] = useState(initialData.expenses)
   const [total, setTotal] = useState(initialData.total)
   const [spentByOptions, setSpentByOptions] = useState(initialData.spentByOptions ?? [])
+  const [people, setPeople] = useState<ExpensePerson[]>(initialPeople)
+  const [peopleDialogOpen, setPeopleDialogOpen] = useState(false)
+  const [newPersonName, setNewPersonName] = useState('')
+  const [editingPersonId, setEditingPersonId] = useState<string | null>(null)
+  const [editingPersonName, setEditingPersonName] = useState('')
   const [purchases, setPurchases] = useState(initialPurchases.purchases)
   const [purchasesTotal, setPurchasesTotal] = useState(initialPurchases.total)
   const [inventoryOptions, setInventoryOptions] = useState(inventoryParts)
@@ -268,6 +284,29 @@ export function ExpensesClient({
     (sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.unitCost) || 0),
     0
   )
+  const peopleNames = useMemo(
+    () =>
+      [...new Set([...people.map((person) => person.name), ...spentByOptions])].sort(
+        (a, b) => a.localeCompare(b)
+      ),
+    [people, spentByOptions]
+  )
+
+  const createExpensePerson = async (name: string): Promise<string | null> => {
+    const result = await addExpensePerson(name)
+    if (!result.success || !result.data) {
+      toast.error(result.error ?? t('failed'))
+      return null
+    }
+    const saved = result.data
+    setPeople((current) => {
+      const next = current.filter(
+        (person) => person.name.toLowerCase() !== saved.name.toLowerCase()
+      )
+      return [...next, saved].sort((a, b) => a.name.localeCompare(b.name))
+    })
+    return saved.name
+  }
 
   const loadRange = async (
     rangeFrom: string,
@@ -565,6 +604,60 @@ export function ExpensesClient({
 
   const isPurchase = dialogKind === 'purchase' && !editing
 
+  const handleAddPersonSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = newPersonName.trim()
+    if (!name) return
+    startTransition(async () => {
+      const saved = await createExpensePerson(name)
+      if (!saved) return
+      setNewPersonName('')
+      toast.success(t('saved'))
+    })
+  }
+
+  const handleRenamePerson = (person: ExpensePerson) => {
+    const name = editingPersonName.trim()
+    if (!name) return
+    startTransition(async () => {
+      const result = await renameExpensePerson({ id: person.id, name })
+      if (!result.success || !result.data) {
+        toast.error(result.error ?? t('failed'))
+        return
+      }
+      const saved = result.data
+      setPeople((current) =>
+        current
+          .map((item) => (item.id === person.id ? saved : item))
+          .sort((a, b) => a.name.localeCompare(b.name))
+      )
+      setEditingPersonId(null)
+      setEditingPersonName('')
+      toast.success(t('saved'))
+      await loadRange(from, to, spentByFilter)
+    })
+  }
+
+  const handleDeletePerson = async (person: ExpensePerson) => {
+    const ok = await confirm({
+      title: t('editPerson'),
+      description: t('deletePersonConfirm'),
+      confirmLabel: tc('buttons.delete'),
+      destructive: true,
+    })
+    if (!ok) return
+    startTransition(async () => {
+      const result = await deleteExpensePerson(person.id)
+      if (!result.success) {
+        toast.error(result.error ?? t('failed'))
+        return
+      }
+      setPeople((current) => current.filter((item) => item.id !== person.id))
+      toast.success(t('deleted'))
+      await loadRange(from, to, spentByFilter)
+    })
+  }
+
   const handleVoidPurchase = async (purchase: PurchaseRow) => {
     const ok = await confirm({
       title: t('voidPurchase'),
@@ -625,7 +718,7 @@ export function ExpensesClient({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t('allPeople')}</SelectItem>
-              {spentByOptions.map((name) => (
+              {peopleNames.map((name) => (
                 <SelectItem key={name} value={name}>
                   {name}
                 </SelectItem>
@@ -640,6 +733,14 @@ export function ExpensesClient({
         >
           {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {t('filter')}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={() => setPeopleDialogOpen(true)}
+          disabled={isPending}
+        >
+          <Users className="mr-2 h-4 w-4" />
+          {t('people')}
         </Button>
         <div className="ml-auto flex rounded-md border p-0.5">
           <Button
@@ -1373,12 +1474,15 @@ export function ExpensesClient({
 
             <div className="space-y-2">
               <Label htmlFor="expense-spent-by">{t('spentBy')}</Label>
-              <Input
+              <ExpensePersonCombobox
                 id="expense-spent-by"
                 value={spentBy}
-                onChange={(event) => setSpentBy(event.target.value)}
+                people={peopleNames}
+                onChange={setSpentBy}
+                onCreate={createExpensePerson}
                 placeholder={t('spentByPlaceholder')}
-                maxLength={120}
+                disabled={isPending}
+                className="h-9"
               />
             </div>
 
@@ -1468,6 +1572,108 @@ export function ExpensesClient({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={peopleDialogOpen} onOpenChange={setPeopleDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('people')}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleAddPersonSubmit} className="flex gap-2">
+            <Input
+              value={newPersonName}
+              onChange={(event) => setNewPersonName(event.target.value)}
+              placeholder={t('addPerson')}
+              maxLength={120}
+              disabled={isPending}
+            />
+            <Button type="submit" disabled={isPending || !newPersonName.trim()}>
+              <Plus className="mr-1 h-4 w-4" />
+              {t('addPerson')}
+            </Button>
+          </form>
+          <div className="max-h-72 space-y-1 overflow-y-auto rounded-md border p-2">
+            {people.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                {t('spentByPlaceholder')}
+              </p>
+            ) : (
+              people.map((person) => (
+                <div
+                  key={person.id}
+                  className="flex items-center gap-2 rounded px-1.5 py-1.5 text-sm hover:bg-muted/50"
+                >
+                  {editingPersonId === person.id ? (
+                    <>
+                      <Input
+                        value={editingPersonName}
+                        onChange={(event) => setEditingPersonName(event.target.value)}
+                        className="h-8"
+                        maxLength={120}
+                        disabled={isPending}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8"
+                        disabled={isPending || !editingPersonName.trim()}
+                        onClick={() => handleRenamePerson(person)}
+                      >
+                        {tc('buttons.save')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8"
+                        onClick={() => {
+                          setEditingPersonId(null)
+                          setEditingPersonName('')
+                        }}
+                      >
+                        {tc('buttons.cancel')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => {
+                          setEditingPersonId(person.id)
+                          setEditingPersonName(person.name)
+                        }}
+                        disabled={isPending}
+                        aria-label={t('editPerson')}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-destructive"
+                        onClick={() => void handleDeletePerson(person)}
+                        disabled={isPending}
+                        aria-label={tc('buttons.delete')}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPeopleDialogOpen(false)}>
+              {tc('shared.close')}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

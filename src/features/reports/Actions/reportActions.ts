@@ -1234,3 +1234,170 @@ export async function getPartPurchasesReport(params: ReportRange) {
     { requiredPermissions: [{ action: PermissionAction.READ, subject: PermissionSubject.REPORTS }] }
   )
 }
+
+export interface PeopleCashPerson {
+  name: string
+  received: number
+  spentOperating: number
+  spentInventory: number
+  spentTotal: number
+  net: number
+  receivedCount: number
+  spentCount: number
+}
+
+export interface PeopleCashTransaction {
+  id: string
+  date: string
+  person: string
+  type: 'payment' | 'operating' | 'inventory'
+  description: string
+  amount: number
+}
+
+export interface PeopleCashReport {
+  people: PeopleCashPerson[]
+  transactions: PeopleCashTransaction[]
+  totals: {
+    received: number
+    spentOperating: number
+    spentInventory: number
+    spentTotal: number
+    net: number
+  }
+}
+
+export async function getPeopleCashReport(params: ReportRange) {
+  return withAuth(
+    async ({ organizationId }) => {
+      const { start, end } = await reportWindow(organizationId, params)
+
+      const [payments, expenses] = await Promise.all([
+        db.payment.findMany({
+          where: {
+            date: { gte: start, lt: end },
+            serviceRecord: {
+              organizationId,
+              isProforma: false,
+              ...statusScope(params.completedOnly),
+            },
+          },
+          select: {
+            id: true,
+            date: true,
+            amount: true,
+            receivedBy: true,
+            method: true,
+            serviceRecord: { select: { invoiceNumber: true, title: true } },
+          },
+        }),
+        db.expense.findMany({
+          where: {
+            organizationId,
+            status: 'posted',
+            kind: { in: ['operating', 'inventory_purchase'] },
+            date: { gte: start, lt: end },
+          },
+          select: {
+            id: true,
+            date: true,
+            amount: true,
+            spentBy: true,
+            kind: true,
+            category: true,
+            description: true,
+            supplier: true,
+            documentNumber: true,
+            items: { select: { name: true, quantity: true } },
+          },
+        }),
+      ])
+
+      const peopleMap = new Map<string, PeopleCashPerson>()
+      const ensurePerson = (name: string) => {
+        let person = peopleMap.get(name)
+        if (!person) {
+          person = {
+            name,
+            received: 0,
+            spentOperating: 0,
+            spentInventory: 0,
+            spentTotal: 0,
+            net: 0,
+            receivedCount: 0,
+            spentCount: 0,
+          }
+          peopleMap.set(name, person)
+        }
+        return person
+      }
+
+      const transactions: PeopleCashTransaction[] = []
+      for (const payment of payments) {
+        const name = payment.receivedBy?.trim() || ''
+        const person = ensurePerson(name)
+        person.received += payment.amount
+        person.receivedCount += 1
+        const record = payment.serviceRecord
+        const detail = [record?.invoiceNumber, record?.title, payment.method]
+          .filter(Boolean)
+          .join(' · ')
+        transactions.push({
+          id: `payment-${payment.id}`,
+          date: payment.date.toISOString(),
+          person: name,
+          type: 'payment',
+          description: detail || 'Cobro',
+          amount: payment.amount,
+        })
+      }
+      for (const expense of expenses) {
+        const name = expense.spentBy?.trim() || ''
+        const person = ensurePerson(name)
+        if (expense.kind === 'inventory_purchase') {
+          person.spentInventory += expense.amount
+        } else {
+          person.spentOperating += expense.amount
+        }
+        person.spentTotal += expense.amount
+        person.spentCount += 1
+        const items = expense.items
+          .map((item) => `${item.name} ×${item.quantity}`)
+          .join(', ')
+        const detail =
+          expense.kind === 'inventory_purchase'
+            ? [expense.supplier, expense.documentNumber, items].filter(Boolean).join(' · ')
+            : [expense.description, expense.category].filter(Boolean).join(' · ')
+        transactions.push({
+          id: `expense-${expense.id}`,
+          date: expense.date.toISOString(),
+          person: name,
+          type: expense.kind === 'inventory_purchase' ? 'inventory' : 'operating',
+          description: detail || '-',
+          amount: expense.amount,
+        })
+      }
+
+      const people = [...peopleMap.values()]
+        .map((person) => ({ ...person, net: person.received - person.spentTotal }))
+        .sort((a, b) =>
+          a.name === '' ? 1 : b.name === '' ? -1 : a.name.localeCompare(b.name)
+        )
+      transactions.sort((a, b) => b.date.localeCompare(a.date))
+
+      const totals = people.reduce(
+        (sum, person) => ({
+          received: sum.received + person.received,
+          spentOperating: sum.spentOperating + person.spentOperating,
+          spentInventory: sum.spentInventory + person.spentInventory,
+          spentTotal: sum.spentTotal + person.spentTotal,
+          net: sum.net + person.net,
+        }),
+        { received: 0, spentOperating: 0, spentInventory: 0, spentTotal: 0, net: 0 }
+      )
+
+      return { people, transactions, totals }
+    },
+    { requiredPermissions: [{ action: PermissionAction.READ, subject: PermissionSubject.REPORTS }] }
+  )
+}
