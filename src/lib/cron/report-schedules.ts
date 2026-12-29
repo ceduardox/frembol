@@ -202,12 +202,16 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
     },
     select: { amount: true, date: true },
   })
-  const purchaseRows = await db.expense.findMany({
+  const purchaseRows = await db.purchasePayment.findMany({
     where: {
       organizationId: orgId,
-      kind: 'inventory_purchase',
-      status: 'posted',
+      voidedAt: null,
       date: { gte: start, lte: end },
+      expense: {
+        organizationId: orgId,
+        kind: 'inventory_purchase',
+        status: 'posted',
+      },
     },
     select: { amount: true, date: true },
   })
@@ -217,6 +221,19 @@ async function fetchRevenue(orgId: string, start: Date, end: Date, timeZone: str
     const month = workshopMonthKey(purchase.date, timeZone)
     purchasesByMonth.set(month, (purchasesByMonth.get(month) ?? 0) + purchase.amount)
     totalInventoryPurchases += purchase.amount
+  }
+  for (const month of purchasesByMonth.keys()) {
+    if (!monthly[month]) {
+      monthly[month] = {
+        revenue: 0,
+        collected: 0,
+        count: 0,
+        partsCost: 0,
+        partsRevenue: 0,
+        laborRevenue: 0,
+        expenses: 0,
+      }
+    }
   }
   for (const expense of expenseRows) {
     const month = workshopMonthKey(expense.date, timeZone)

@@ -179,6 +179,13 @@ export async function renamePaymentRecipient(input: unknown) {
         },
         data: { spentBy: parsed.name },
       })
+      await tx.purchasePayment.updateMany({
+        where: {
+          organizationId: ctx.organizationId,
+          spentBy: { equals: recipient.name, mode: 'insensitive' },
+        },
+        data: { spentBy: parsed.name },
+      })
       return next
     })
     revalidatePath('/settings/payment')

@@ -13,6 +13,7 @@ import {
   Package,
   Pencil,
   Plus,
+  Store,
   Trash2,
   Upload,
   Users,
@@ -22,6 +23,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { AppCard } from '@/components/app-card'
+import { Badge } from '@/components/ui/badge'
 import { useConfirm } from '@/components/confirm-dialog'
 import { useFormatCurrency } from '@/components/currency-settings-context'
 import { useDateSettings } from '@/components/date-settings-context'
@@ -58,9 +60,17 @@ import {
 } from '@/features/expenses/Actions/expenseActions'
 import {
   createInventoryPurchase,
+  getInventoryPurchaseById,
   getInventoryPurchases,
+  getPayables,
   voidInventoryPurchase,
 } from '@/features/expenses/Actions/purchaseActions'
+import {
+  addSupplier,
+  getSuppliers,
+  setSupplierActive,
+  updateSupplier,
+} from '@/features/expenses/Actions/supplierActions'
 import { getInventoryPartsList } from '@/features/inventory/Actions/inventoryActions'
 import {
   addExpensePerson,
@@ -70,6 +80,13 @@ import {
 import { ExpensePersonCombobox } from '@/features/expenses/Components/ExpensePersonCombobox'
 import { ExpenseCategoryCombobox } from '@/features/expenses/Components/ExpenseCategoryCombobox'
 import { ExpensePaymentMethodCombobox } from '@/features/expenses/Components/ExpensePaymentMethodCombobox'
+import { SupplierCombobox } from '@/features/expenses/Components/SupplierCombobox'
+import { PurchasePaymentsDialog } from '@/features/expenses/Components/PurchasePaymentsDialog'
+import type {
+  PayablesData,
+  PurchaseRow,
+  SupplierRow,
+} from '@/features/expenses/Lib/purchaseTypes'
 import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
 import { useFormatDate } from '@/lib/use-format-date'
 import { cn } from '@/lib/utils'
@@ -112,37 +129,9 @@ type InventoryOption = {
   unitCost: number
 }
 
-type PurchaseItemRow = {
-  id: string
-  inventoryPartId: string | null
-  name: string
-  partNumber: string | null
-  category: string | null
-  unit: string | null
-  quantity: number
-  unitCost: number
-  totalCost: number
-  costMode: string | null
-  unitCostBefore: number | null
-  unitCostAfter: number | null
-}
-
-type PurchaseRow = {
-  id: string
-  status: string
-  date: string
-  amount: number
-  supplier: string | null
-  documentNumber: string | null
-  description: string | null
-  paymentMethod: string | null
-  spentBy: string | null
-  receiptUrl: string | null
-  voidReason: string | null
-  items: PurchaseItemRow[]
-}
-
 type ExpensePerson = { id: string; name: string }
+
+type ExpensesTab = 'operating' | 'purchases' | 'payables' | 'calendar'
 
 type PurchaseDraftItem = {
   inventoryPartId: string
@@ -161,13 +150,21 @@ function todayKey() {
 export function ExpensesClient({
   initialData,
   initialPurchases,
+  initialSuppliers = [],
+  initialPayables,
   inventoryParts,
   initialPeople = [],
   initialFrom,
   initialTo,
 }: {
   initialData: ExpensesData
-  initialPurchases: { purchases: PurchaseRow[]; total: number }
+  initialPurchases: {
+    purchases: PurchaseRow[]
+    total: number
+    paidTotal?: number
+  }
+  initialSuppliers?: SupplierRow[]
+  initialPayables: PayablesData
   inventoryParts: InventoryOption[]
   initialPeople?: ExpensePerson[]
   initialFrom: string
@@ -188,7 +185,7 @@ export function ExpensesClient({
     (['cash', 'transfer', 'card', 'qr', 'other'] as readonly string[]).includes(value)
       ? t(`paymentMethods.${value}`)
       : value
-  const [view, setView] = useState<'list' | 'calendar'>('list')
+  const [tab, setTab] = useState<ExpensesTab>('operating')
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(`${initialFrom}T12:00:00`))
   const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
@@ -204,12 +201,26 @@ export function ExpensesClient({
   const [editingPersonName, setEditingPersonName] = useState('')
   const [purchases, setPurchases] = useState(initialPurchases.purchases)
   const [purchasesTotal, setPurchasesTotal] = useState(initialPurchases.total)
+  const [purchasesPaidTotal, setPurchasesPaidTotal] = useState(
+    initialPurchases.paidTotal ?? 0
+  )
+  const [suppliers, setSuppliers] = useState<SupplierRow[]>(initialSuppliers)
+  const [suppliersDialogOpen, setSuppliersDialogOpen] = useState(false)
+  const [newSupplierName, setNewSupplierName] = useState('')
+  const [editingSupplierId, setEditingSupplierId] = useState<string | null>(null)
+  const [editingSupplierName, setEditingSupplierName] = useState('')
+  const [payables, setPayables] = useState<PayablesData>(initialPayables)
+  const [paymentPurchase, setPaymentPurchase] = useState<PurchaseRow | null>(null)
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [inventoryOptions, setInventoryOptions] = useState(inventoryParts)
   const [from, setFrom] = useState(initialFrom)
   const [to, setTo] = useState(initialTo)
   const [spentByFilter, setSpentByFilter] = useState('')
   const [dialogKind, setDialogKind] = useState<'operating' | 'purchase'>('operating')
   const [supplier, setSupplier] = useState('')
+  const [supplierId, setSupplierId] = useState('')
+  const [purchasePaymentType, setPurchasePaymentType] = useState<'cash' | 'credit'>('cash')
+  const [dueDate, setDueDate] = useState('')
   const [documentNumber, setDocumentNumber] = useState('')
   const [costMode, setCostMode] = useState<'last' | 'average' | 'keep'>('average')
   const [purchaseItems, setPurchaseItems] = useState<PurchaseDraftItem[]>([])
@@ -237,6 +248,9 @@ export function ExpensesClient({
     setSpentBy('')
     setReceiptUrl('')
     setSupplier('')
+    setSupplierId('')
+    setPurchasePaymentType('cash')
+    setDueDate('')
     setDocumentNumber('')
     setCostMode('average')
     setPurchaseItems([])
@@ -308,24 +322,48 @@ export function ExpensesClient({
     return saved.name
   }
 
+  const createSupplier = async (name: string) => {
+    const result = await addSupplier({ name })
+    if (!result.success || !result.data) {
+      toast.error(result.error ?? t('supplierSaveFailed'))
+      return null
+    }
+    const saved = result.data
+    await reloadSuppliers()
+    return saved
+  }
+
+  const reloadSuppliers = async () => {
+    const result = await getSuppliers().catch(() => ({ success: false as const, data: null }))
+    if (result.success && result.data) setSuppliers(result.data as SupplierRow[])
+  }
+
+  const reloadPayables = async () => {
+    const result = await getPayables().catch(() => ({ success: false as const, data: null }))
+    if (result.success && result.data) setPayables(result.data as PayablesData)
+  }
+
   const loadRange = async (
     rangeFrom: string,
     rangeTo: string,
     person: string = spentByFilter
   ) => {
-    const [result, purchasesResult, inventoryResult] = await Promise.all([
-      getExpenses({
-        from: rangeFrom,
-        to: rangeTo,
-        spentBy: person || undefined,
-      }),
-      getInventoryPurchases({
-        from: rangeFrom,
-        to: rangeTo,
-        spentBy: person || undefined,
-      }),
-      getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
-    ])
+    const [result, purchasesResult, inventoryResult, payablesResult, suppliersResult] =
+      await Promise.all([
+        getExpenses({
+          from: rangeFrom,
+          to: rangeTo,
+          spentBy: person || undefined,
+        }),
+        getInventoryPurchases({
+          from: rangeFrom,
+          to: rangeTo,
+          spentBy: person || undefined,
+        }),
+        getInventoryPartsList().catch(() => ({ success: false as const, data: null })),
+        getPayables().catch(() => ({ success: false as const, data: null })),
+        getSuppliers().catch(() => ({ success: false as const, data: null })),
+      ])
     if (result.success && result.data) {
       setExpenses(result.data.expenses)
       setTotal(result.data.total)
@@ -336,8 +374,15 @@ export function ExpensesClient({
     if (purchasesResult.success && purchasesResult.data) {
       setPurchases(purchasesResult.data.purchases as PurchaseRow[])
       setPurchasesTotal(purchasesResult.data.total)
+      setPurchasesPaidTotal(purchasesResult.data.paidTotal ?? 0)
     } else {
       toast.error(purchasesResult.error ?? t('failed'))
+    }
+    if (payablesResult.success && payablesResult.data) {
+      setPayables(payablesResult.data as PayablesData)
+    }
+    if (suppliersResult.success && suppliersResult.data) {
+      setSuppliers(suppliersResult.data as SupplierRow[])
     }
     if (inventoryResult.success && inventoryResult.data) {
       setInventoryOptions(
@@ -409,6 +454,14 @@ export function ExpensesClient({
     resetForm()
     setDialogKind(kind)
     if (kind === 'purchase') setPurchaseItems([emptyPurchaseItem()])
+    setOpen(true)
+  }
+
+  const openCreditPurchase = () => {
+    resetForm()
+    setDialogKind('purchase')
+    setPurchasePaymentType('credit')
+    setPurchaseItems([emptyPurchaseItem()])
     setOpen(true)
   }
 
@@ -506,14 +559,30 @@ export function ExpensesClient({
         toast.error(t('invalidAmount'))
         return
       }
+      const selectedSupplier = suppliers.find((item) => item.id === supplierId)
+      if (purchasePaymentType === 'credit' && !selectedSupplier && !supplier.trim()) {
+        toast.error(t('supplierRequiredForCredit'))
+        return
+      }
+      if (
+        purchasePaymentType === 'credit' &&
+        dueDate &&
+        dueDate < date
+      ) {
+        toast.error(t('dueDateInvalid'))
+        return
+      }
       startTransition(async () => {
         try {
           const result = await createInventoryPurchase({
             date,
-            supplier,
+            paymentType: purchasePaymentType,
+            dueDate: purchasePaymentType === 'credit' && dueDate ? dueDate : null,
+            supplierId: supplierId || null,
+            supplier: selectedSupplier?.name ?? supplier,
             documentNumber,
             description,
-            paymentMethod,
+            paymentMethod: purchasePaymentType === 'cash' ? paymentMethod : undefined,
             spentBy,
             receiptUrl,
             costMode,
@@ -531,7 +600,9 @@ export function ExpensesClient({
             toast.error(result.error ?? t('failed'))
             return
           }
-          toast.success(t('saved'))
+          toast.success(
+            purchasePaymentType === 'credit' ? t('savedCreditPurchase') : t('saved')
+          )
           setOpen(false)
           resetForm()
           await loadRange(from, to, spentByFilter)
@@ -677,6 +748,81 @@ export function ExpensesClient({
     })
   }
 
+  const openPaymentDialog = (purchase: PurchaseRow) => {
+    setPaymentPurchase(purchase)
+    setPaymentDialogOpen(true)
+  }
+
+  const hasActivePayments = (purchase: PurchaseRow) =>
+    (purchase.payments ?? []).some((payment) => !payment.voidedAt)
+
+  const canVoidPurchase = (purchase: PurchaseRow) =>
+    purchase.status === 'posted' &&
+    (purchase.purchaseType === 'cash' || !hasActivePayments(purchase))
+
+  const purchaseStatusLabel = (purchase: PurchaseRow) => {
+    if (purchase.status === 'voided') return t('voided')
+    if (purchase.paymentStatus === 'paid') return t('paid')
+    if (purchase.overdue) return t('overdue')
+    if (purchase.paymentStatus === 'partial') return t('partial')
+    return t('pending')
+  }
+
+  const handleSaveSupplier = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = newSupplierName.trim()
+    if (!name) return
+    startTransition(async () => {
+      const result = await addSupplier({ name })
+      if (!result.success) {
+        toast.error(result.error ?? t('supplierSaveFailed'))
+        return
+      }
+      setNewSupplierName('')
+      toast.success(t('supplierSaved'))
+      await reloadSuppliers()
+      await reloadPayables()
+    })
+  }
+
+  const handleRenameSupplier = (supplier: SupplierRow) => {
+    const name = editingSupplierName.trim()
+    if (!name) return
+    startTransition(async () => {
+      const result = await updateSupplier({
+        id: supplier.id,
+        name,
+        phone: supplier.phone,
+        email: supplier.email,
+        taxId: supplier.taxId,
+        notes: supplier.notes,
+      })
+      if (!result.success) {
+        toast.error(result.error ?? t('supplierSaveFailed'))
+        return
+      }
+      setEditingSupplierId(null)
+      setEditingSupplierName('')
+      toast.success(t('supplierSaved'))
+      await reloadSuppliers()
+    })
+  }
+
+  const toggleSupplier = async (supplier: SupplierRow) => {
+    startTransition(async () => {
+      const result = await setSupplierActive({
+        id: supplier.id,
+        isActive: !supplier.isActive,
+      })
+      if (!result.success) {
+        toast.error(result.error ?? t('supplierSaveFailed'))
+        return
+      }
+      toast.success(supplier.isActive ? t('supplierDeactivated') : t('supplierReactivated'))
+      await reloadSuppliers()
+    })
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-2">
@@ -736,37 +882,79 @@ export function ExpensesClient({
         </Button>
         <Button
           variant="outline"
+          onClick={() => setSuppliersDialogOpen(true)}
+          disabled={isPending}
+        >
+          <Store className="mr-2 h-4 w-4" />
+          {t('suppliers')}
+        </Button>
+        <Button
+          variant="outline"
           onClick={() => setPeopleDialogOpen(true)}
           disabled={isPending}
         >
           <Users className="mr-2 h-4 w-4" />
           {t('people')}
         </Button>
-        <div className="ml-auto flex rounded-md border p-0.5">
-          <Button
-            type="button"
-            variant={view === 'list' ? 'secondary' : 'ghost'}
-            size="sm"
-            className="h-8 gap-1.5"
-            onClick={() => setView('list')}
-          >
-            <List className="h-3.5 w-3.5" />
-            {t('listView')}
-          </Button>
-          <Button
-            type="button"
-            variant={view === 'calendar' ? 'secondary' : 'ghost'}
-            size="sm"
-            className="h-8 gap-1.5"
-            onClick={() => setView('calendar')}
-          >
-            <CalendarDays className="h-3.5 w-3.5" />
-            {t('calendarView')}
-          </Button>
-        </div>
+        <Button
+          variant="outline"
+          onClick={() => openCreate('operating')}
+          disabled={isPending}
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {t('add')}
+        </Button>
+        <Button onClick={() => openCreate('purchase')} disabled={isPending}>
+          <Package className="mr-2 h-4 w-4" />
+          {t('inventoryTab')}
+        </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="flex flex-wrap gap-1 rounded-lg border p-1">
+        <Button
+          type="button"
+          variant={tab === 'operating' ? 'default' : 'ghost'}
+          size="sm"
+          className="h-8 gap-1.5"
+          onClick={() => setTab('operating')}
+        >
+          <List className="h-3.5 w-3.5" />
+          {t('operatingTab')}
+        </Button>
+        <Button
+          type="button"
+          variant={tab === 'purchases' ? 'default' : 'ghost'}
+          size="sm"
+          className="h-8 gap-1.5"
+          onClick={() => setTab('purchases')}
+        >
+          <Package className="h-3.5 w-3.5" />
+          {t('inventoryTab')}
+        </Button>
+        <Button
+          type="button"
+          variant={tab === 'payables' ? 'default' : 'ghost'}
+          size="sm"
+          className="h-8 gap-1.5"
+          onClick={() => setTab('payables')}
+        >
+          <Wallet className="h-3.5 w-3.5" />
+          {t('payablesTab')}
+          {payables.totals.count > 0 ? ` (${payables.totals.count})` : ''}
+        </Button>
+        <Button
+          type="button"
+          variant={tab === 'calendar' ? 'default' : 'ghost'}
+          size="sm"
+          className="h-8 gap-1.5"
+          onClick={() => setTab('calendar')}
+        >
+          <CalendarDays className="h-3.5 w-3.5" />
+          {t('calendarView')}
+        </Button>
+      </div>
+
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
         <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="bg-primary/10 text-primary ring-primary/15 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
@@ -809,18 +997,62 @@ export function ExpensesClient({
                 {t('totalDisbursed')}
               </p>
               <p className="text-muted-foreground text-xs">
-                {t('operatingTotal')} + {t('purchaseTotal')}
+                {t('operatingTotal')} + {t('paidPurchases')}
               </p>
             </div>
           </div>
           <p className="text-xl font-bold tabular-nums">
-            {formatCurrency(total + purchasesTotal)}
+            {formatCurrency(total + purchasesPaidTotal)}
+          </p>
+        </div>
+        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-400">
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                {t('paidPurchases')}
+              </p>
+              <p className="text-muted-foreground text-xs">{t('inventoryTab')}</p>
+            </div>
+          </div>
+          <p className="text-xl font-bold tabular-nums">
+            {formatCurrency(purchasesPaidTotal)}
+          </p>
+        </div>
+        <div className="bg-card flex items-center justify-between gap-3 rounded-xl border p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1',
+                payables.totals.overdue > 0.005
+                  ? 'bg-rose-500/10 text-rose-600 ring-rose-500/20 dark:text-rose-400'
+                  : 'bg-amber-500/10 text-amber-600 ring-amber-500/20 dark:text-amber-400'
+              )}
+            >
+              <Wallet className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+                {t('payable')}
+              </p>
+              <p className="text-muted-foreground text-xs">
+                {t('payablesDescription', { count: payables.totals.count })}
+                {payables.totals.overdue > 0.005
+                  ? ` · ${t('overdue')}: ${formatCurrency(payables.totals.overdue)}`
+                  : ''}
+              </p>
+            </div>
+          </div>
+          <p className="text-xl font-bold tabular-nums">
+            {formatCurrency(payables.totals.total)}
           </p>
         </div>
       </div>
 
       <AppCard
-        className={view === 'list' ? undefined : 'hidden'}
+        className={tab === 'operating' ? undefined : 'hidden'}
         icon={Plus}
         title={t('title')}
         description={t('description')}
@@ -834,18 +1066,6 @@ export function ExpensesClient({
                 <Download className="mr-2 h-4 w-4" />
               )}
               PDF
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => openCreate('purchase')}
-              disabled={isPending}
-            >
-              <Package className="mr-2 h-4 w-4" />
-              {t('inventoryTab')}
-            </Button>
-            <Button onClick={() => openCreate('operating')} disabled={isPending}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t('add')}
             </Button>
           </div>
         }
@@ -933,6 +1153,7 @@ export function ExpensesClient({
       </AppCard>
 
       <AppCard
+        className={tab === 'purchases' ? undefined : 'hidden'}
         icon={Package}
         title={t('purchaseTotal')}
         description={t('purchaseHelp')}
@@ -945,12 +1166,14 @@ export function ExpensesClient({
           <Table className="text-xs">
             <TableHeader sticky>
               <TableRow>
-                <TableHead className="w-[110px]">{t('date')}</TableHead>
+                <TableHead className="w-[105px]">{t('date')}</TableHead>
                 <TableHead>{t('supplier')}</TableHead>
                 <TableHead>{t('product')}</TableHead>
-                <TableHead className="w-[130px]">{t('spentBy')}</TableHead>
-                <TableHead className="w-[110px] text-right">{t('amount')}</TableHead>
-                <TableHead className="w-[120px]" />
+                <TableHead className="w-[100px] text-right">{t('total')}</TableHead>
+                <TableHead className="w-[90px] text-right">{t('paid')}</TableHead>
+                <TableHead className="w-[90px] text-right">{t('balance')}</TableHead>
+                <TableHead className="w-[120px]">{t('status')}</TableHead>
+                <TableHead className="w-[200px]" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -995,21 +1218,80 @@ export function ExpensesClient({
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell className="truncate">{purchase.spentBy || '-'}</TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">
                     {formatCurrency(purchase.amount)}
                   </TableCell>
+                  <TableCell className="text-right tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {formatCurrency(purchase.paidAmount)}
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      'text-right font-medium tabular-nums',
+                      purchase.balance > 0.005 &&
+                        'text-amber-700 dark:text-amber-300'
+                    )}
+                  >
+                    {formatCurrency(purchase.balance)}
+                  </TableCell>
                   <TableCell>
-                    <div className="flex items-center justify-end gap-2">
-                      {purchase.status === 'voided' ? (
-                        <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                          {t('voided')}
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Badge variant="outline" className="text-[10px]">
+                        {purchase.purchaseType === 'credit'
+                          ? t('purchaseCredit')
+                          : t('purchaseCash')}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px]',
+                          purchase.status === 'voided'
+                            ? 'text-muted-foreground'
+                            : purchase.paymentStatus === 'paid'
+                              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                              : purchase.overdue
+                                ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                                : purchase.paymentStatus === 'partial'
+                                  ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                  : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                        )}
+                      >
+                        {purchaseStatusLabel(purchase)}
+                      </Badge>
+                      {purchase.dueDateKey && purchase.balance > 0.005 && (
+                        <span className="text-muted-foreground text-[10px]">
+                          {formatDate(purchase.dueDateKey)}
                         </span>
-                      ) : (
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {purchase.status === 'posted' && purchase.balance > 0.005 && (
+                        <Button
+                          size="sm"
+                          className="h-7 text-xs"
+                          onClick={() => openPaymentDialog(purchase)}
+                          disabled={isPending}
+                        >
+                          {t('registerPayment')}
+                        </Button>
+                      )}
+                      {purchase.purchaseType === 'credit' && (
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-7 text-xs text-destructive"
+                          className="h-7 text-xs"
+                          onClick={() => openPaymentDialog(purchase)}
+                          disabled={isPending}
+                        >
+                          {t('viewPayments')}
+                        </Button>
+                      )}
+                      {purchase.status === 'posted' && canVoidPurchase(purchase) && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-destructive h-7 text-xs"
                           onClick={() => handleVoidPurchase(purchase)}
                           disabled={isPending}
                         >
@@ -1026,7 +1308,189 @@ export function ExpensesClient({
       </AppCard>
 
       <AppCard
-        className={view === 'calendar' ? undefined : 'hidden'}
+        className={tab === 'payables' ? undefined : 'hidden'}
+        icon={Wallet}
+        title={t('payablesTab')}
+        description={t('payablesAllDates')}
+        badge={payables.totals.count || undefined}
+        action={
+          <Button variant="outline" onClick={openCreditPurchase} disabled={isPending}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t('newCreditPurchase')}
+          </Button>
+        }
+        contentClassName="p-0"
+      >
+        {payables.rows.length === 0 ? (
+          <p className="text-muted-foreground py-10 text-center text-sm">
+            {t('payablesEmpty')}
+          </p>
+        ) : (
+          <>
+            <div className="hidden overflow-x-auto md:block">
+              <Table className="text-xs">
+                <TableHeader sticky>
+                  <TableRow>
+                    <TableHead className="w-[115px]">{t('dueDate')}</TableHead>
+                    <TableHead>{t('supplier')}</TableHead>
+                    <TableHead>{t('product')}</TableHead>
+                    <TableHead className="w-[100px] text-right">{t('total')}</TableHead>
+                    <TableHead className="w-[90px] text-right">{t('paid')}</TableHead>
+                    <TableHead className="w-[100px] text-right">{t('balance')}</TableHead>
+                    <TableHead className="w-[105px]">{t('status')}</TableHead>
+                    <TableHead className="w-[130px]" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {payables.rows.map((purchase) => (
+                    <TableRow key={purchase.id}>
+                      <TableCell className="text-[11px]">
+                        {purchase.dueDateKey ? (
+                          <span
+                            className={cn(
+                              'font-medium',
+                              purchase.overdue &&
+                                'text-rose-600 dark:text-rose-400'
+                            )}
+                          >
+                            {formatDate(purchase.dueDateKey)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">
+                            {t('noDueDate')}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-medium">{purchase.supplier || '-'}</p>
+                        <p className="text-muted-foreground text-[10px]">
+                          {[purchase.documentNumber, purchase.description]
+                            .filter(Boolean)
+                            .join(' · ') || '-'}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-0.5">
+                          {purchase.items.map((item) => (
+                            <p key={item.id} className="truncate text-[11px]">
+                              {item.name} × {item.quantity}
+                            </p>
+                          ))}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">
+                        {formatCurrency(purchase.amount)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums text-emerald-700 dark:text-emerald-300">
+                        {formatCurrency(purchase.paidAmount)}
+                      </TableCell>
+                      <TableCell className="text-right font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                        {formatCurrency(purchase.balance)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-[10px]',
+                            purchase.overdue
+                              ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                              : purchase.paymentStatus === 'partial'
+                                ? 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                          )}
+                        >
+                          {purchaseStatusLabel(purchase)}
+                        </Badge>
+                        {purchase.overdue && purchase.paymentStatus === 'partial' && (
+                          <span className="text-muted-foreground ml-1 text-[10px]">
+                            {t('partial')}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          size="sm"
+                          className="h-7 w-full text-xs"
+                          onClick={() => openPaymentDialog(purchase)}
+                          disabled={isPending}
+                        >
+                          {t('registerPayment')}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="divide-y md:hidden">
+              {payables.rows.map((purchase) => (
+                <div key={purchase.id} className="space-y-2 p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">
+                        {purchase.supplier || '-'}
+                      </p>
+                      <p className="text-muted-foreground text-[11px]">
+                        {purchase.dueDateKey
+                          ? formatDate(purchase.dueDateKey)
+                          : t('noDueDate')}
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[10px]',
+                        purchase.overdue
+                          ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                          : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                      )}
+                    >
+                      {purchaseStatusLabel(purchase)}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div>
+                      <p className="text-muted-foreground text-[10px] uppercase">
+                        {t('total')}
+                      </p>
+                      <p className="font-semibold tabular-nums">
+                        {formatCurrency(purchase.amount)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground text-[10px] uppercase">
+                        {t('paid')}
+                      </p>
+                      <p className="font-semibold tabular-nums">
+                        {formatCurrency(purchase.paidAmount)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground text-[10px] uppercase">
+                        {t('balance')}
+                      </p>
+                      <p className="font-bold text-amber-700 tabular-nums dark:text-amber-300">
+                        {formatCurrency(purchase.balance)}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full"
+                    size="sm"
+                    onClick={() => openPaymentDialog(purchase)}
+                    disabled={isPending}
+                  >
+                    {t('registerPayment')}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </AppCard>
+
+      <AppCard
+        className={tab === 'calendar' ? undefined : 'hidden'}
         icon={CalendarDays}
         title={t('calendarView')}
         description={t('calendarDescription')}
@@ -1217,9 +1681,37 @@ export function ExpensesClient({
             )}
 
             {isPurchase && (
-              <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
-                {t('purchaseHelp')}
-              </p>
+              <>
+                <p className="rounded-md bg-sky-500/10 px-3 py-2 text-xs text-sky-700 dark:text-sky-300">
+                  {t('purchaseHelp')}
+                </p>
+                <div className="space-y-1.5">
+                  <Label>{t('purchasePaymentType')}</Label>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg border p-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={purchasePaymentType === 'cash' ? 'default' : 'ghost'}
+                      onClick={() => setPurchasePaymentType('cash')}
+                    >
+                      {t('purchaseCash')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={purchasePaymentType === 'credit' ? 'default' : 'ghost'}
+                      onClick={() => setPurchasePaymentType('credit')}
+                    >
+                      {t('purchaseCredit')}
+                    </Button>
+                  </div>
+                  {purchasePaymentType === 'credit' && (
+                    <p className="text-muted-foreground text-[11px]">
+                      {t('creditPurchaseHelp')}
+                    </p>
+                  )}
+                </div>
+              </>
             )}
 
             {!isPurchase && (
@@ -1277,12 +1769,24 @@ export function ExpensesClient({
               <>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="purchase-supplier">{t('supplier')}</Label>
-                    <Input
+                    <Label htmlFor="purchase-supplier">
+                      {t('supplier')}
+                      {purchasePaymentType === 'credit' ? ' *' : ''}
+                    </Label>
+                    <SupplierCombobox
                       id="purchase-supplier"
-                      value={supplier}
-                      onChange={(event) => setSupplier(event.target.value)}
-                      maxLength={160}
+                      value={supplierId}
+                      suppliers={suppliers.filter((item) => item.isActive)}
+                      onChange={(value) => {
+                        setSupplierId(value)
+                        setSupplier(
+                          suppliers.find((item) => item.id === value)?.name ?? ''
+                        )
+                      }}
+                      onCreate={createSupplier}
+                      placeholder={t('supplierPlaceholder')}
+                      disabled={isPending}
+                      className="h-9"
                     />
                   </div>
                   <div className="space-y-2">
@@ -1295,6 +1799,22 @@ export function ExpensesClient({
                     />
                   </div>
                 </div>
+                {purchasePaymentType === 'credit' && (
+                  <div className="space-y-2">
+                    <Label htmlFor="purchase-due-date">{t('dueDate')}</Label>
+                    <Input
+                      id="purchase-due-date"
+                      type="date"
+                      value={dueDate}
+                      min={date}
+                      onChange={(event) => setDueDate(event.target.value)}
+                      className="h-9"
+                    />
+                    <p className="text-muted-foreground text-[11px]">
+                      {t('dueDateHint')}
+                    </p>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <Label>{t('costMode')}</Label>
@@ -1461,16 +1981,23 @@ export function ExpensesClient({
               </>
             )}
 
-            <div className="space-y-2">
-              <Label>{t('paymentMethod')}</Label>
-              <ExpensePaymentMethodCombobox
-                value={paymentMethod}
-                customMethods={expenses.map((expense) => expense.paymentMethod ?? '')}
-                onChange={setPaymentMethod}
-                placeholder={t('paymentMethodPlaceholder')}
-                disabled={isPending}
-              />
-            </div>
+            {(!isPurchase || purchasePaymentType === 'cash') && (
+              <div className="space-y-2">
+                <Label>{t('paymentMethod')}</Label>
+                <ExpensePaymentMethodCombobox
+                  value={paymentMethod}
+                  customMethods={expenses.map((expense) => expense.paymentMethod ?? '')}
+                  onChange={setPaymentMethod}
+                  placeholder={t('paymentMethodPlaceholder')}
+                  disabled={isPending}
+                />
+              </div>
+            )}
+            {isPurchase && purchasePaymentType === 'credit' && (
+              <p className="text-muted-foreground rounded-md border px-3 py-2 text-[11px]">
+                {t('creditPaymentNote')}
+              </p>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="expense-spent-by">{t('spentBy')}</Label>
@@ -1676,6 +2203,153 @@ export function ExpensesClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={suppliersDialogOpen} onOpenChange={setSuppliersDialogOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{t('suppliers')}</DialogTitle>
+            <p className="text-muted-foreground text-xs">{t('suppliersDescription')}</p>
+          </DialogHeader>
+          <form onSubmit={handleSaveSupplier} className="flex gap-2">
+            <Input
+              value={newSupplierName}
+              onChange={(event) => setNewSupplierName(event.target.value)}
+              placeholder={t('supplierNamePlaceholder')}
+              maxLength={160}
+              disabled={isPending}
+            />
+            <Button type="submit" disabled={isPending || !newSupplierName.trim()}>
+              <Plus className="mr-1 h-4 w-4" />
+              {t('addSupplier')}
+            </Button>
+          </form>
+          <div className="max-h-80 space-y-1 overflow-y-auto rounded-md border p-2">
+            {suppliers.length === 0 ? (
+              <p className="text-muted-foreground py-4 text-center text-xs">
+                {t('supplierEmpty')}
+              </p>
+            ) : (
+              suppliers.map((supplier) => (
+                <div
+                  key={supplier.id}
+                  className="hover:bg-muted/50 flex flex-wrap items-center gap-2 rounded px-1.5 py-1.5 text-sm"
+                >
+                  {editingSupplierId === supplier.id ? (
+                    <>
+                      <Input
+                        value={editingSupplierName}
+                        onChange={(event) => setEditingSupplierName(event.target.value)}
+                        className="h-8 min-w-[140px] flex-1"
+                        maxLength={160}
+                        disabled={isPending}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8"
+                        disabled={isPending || !editingSupplierName.trim()}
+                        onClick={() => handleRenameSupplier(supplier)}
+                      >
+                        {tc('buttons.save')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8"
+                        onClick={() => {
+                          setEditingSupplierId(null)
+                          setEditingSupplierName('')
+                        }}
+                      >
+                        {tc('buttons.cancel')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                          <span className="truncate">{supplier.name}</span>
+                          {!supplier.isActive && (
+                            <Badge variant="outline" className="text-[10px]">
+                              {t('supplierInactive')}
+                            </Badge>
+                          )}
+                        </p>
+                        <p className="text-muted-foreground text-[11px]">
+                          {supplier.debt > 0.005
+                            ? `${t('supplierDebt')}: ${formatCurrency(supplier.debt)}${
+                                supplier.overdue > 0.005
+                                  ? ` · ${t('supplierOverdue', {
+                                      amount: formatCurrency(supplier.overdue),
+                                    })}`
+                                  : ''
+                              }`
+                            : t('supplierNoDebt')}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => {
+                          setEditingSupplierId(supplier.id)
+                          setEditingSupplierName(supplier.name)
+                        }}
+                        disabled={isPending}
+                        aria-label={t('editSupplier')}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() => void toggleSupplier(supplier)}
+                        disabled={isPending}
+                      >
+                        {supplier.isActive
+                          ? t('supplierDeactivate')
+                          : t('supplierReactivate')}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSuppliersDialogOpen(false)}>
+              {tc('shared.close')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <PurchasePaymentsDialog
+        open={paymentDialogOpen}
+        onOpenChange={(openState) => {
+          setPaymentDialogOpen(openState)
+          if (!openState) setPaymentPurchase(null)
+        }}
+        purchase={paymentPurchase}
+        people={peopleNames}
+        onCreatePerson={createExpensePerson}
+        onSaved={async () => {
+          const currentId = paymentPurchase?.id
+          await loadRange(from, to, spentByFilter)
+          if (!currentId) return
+          const result = await getInventoryPurchaseById(currentId)
+          const refreshed =
+            result.success && result.data
+              ? (result.data as PurchaseRow)
+              : undefined
+          setPaymentPurchase(refreshed ?? null)
+          if (!refreshed) setPaymentDialogOpen(false)
+        }}
+      />
     </div>
   )
 }

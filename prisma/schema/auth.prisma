@@ -59,6 +59,8 @@ model User {
   tireSets               TireSet[]
   createdExpenses        Expense[]
   voidedExpenses         Expense[] @relation("ExpenseVoidedBy")
+  createdPurchasePayments PurchasePayment[] @relation("PurchasePaymentCreatedBy")
+  voidedPurchasePayments  PurchasePayment[] @relation("PurchasePaymentVoidedBy")
   tireSetAttachments     TireSetAttachment[]
   tireMeasurements       TireMeasurement[]
   tireMovements          TireMovement[]

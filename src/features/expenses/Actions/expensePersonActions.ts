@@ -104,6 +104,13 @@ export async function renameExpensePerson(input: unknown) {
           },
           data: { spentBy: parsed.name },
         })
+        await tx.purchasePayment.updateMany({
+          where: {
+            organizationId,
+            spentBy: { equals: person.name, mode: 'insensitive' },
+          },
+          data: { spentBy: parsed.name },
+        })
         await tx.payment.updateMany({
           where: {
             receivedBy: { equals: person.name, mode: 'insensitive' },

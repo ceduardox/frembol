@@ -85,6 +85,11 @@ export const FILE_REFERENCES: FileReference[] = [
   { model: 'StatusReport', field: 'videoUrl', sql: text('status_reports', 'videoUrl') },
   { model: 'WhatsappMessage', field: 'mediaUrl', sql: text('whatsapp_messages', 'mediaUrl') },
   { model: 'Expense', field: 'receiptUrl', sql: text('expenses', 'receiptUrl') },
+  {
+    model: 'PurchasePayment',
+    field: 'receiptUrl',
+    sql: text('purchase_payments', 'receiptUrl'),
+  },
   { model: 'ServicePart', field: 'receiptUrl', sql: text('service_parts', 'receiptUrl') },
   // Workshop logo, invoice and quote logos, the portal background. Every
   // setting is searched, so a new file-valued setting is covered too.

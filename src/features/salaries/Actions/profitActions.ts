@@ -8,6 +8,10 @@ import { workshopTimeZone } from '@/lib/workshop-timezone'
 import { workshopDayRange } from '@/lib/workshop-datetime'
 import { zonedDayKey } from '@/lib/timezone'
 import { isValidIsoDate, todayIso } from '../Lib/salaryPeriod'
+import {
+  purchasePaymentState,
+  roundMoney,
+} from '@/features/expenses/Lib/purchaseCredit'
 
 const round = (value: number) => Math.round(value * 100) / 100
 
@@ -250,15 +254,57 @@ export interface JobProfitRow {
   vehicle: string
   title: string
   workAmount: number
+  /** Document total (gross with taxes) used for receivables. */
+  documentTotal?: number
   laborAmount: number
   partsCost: number
   utility: number
   paid: number
   credit: number
+  manuallyPaid?: boolean
   receivedBy: string
   parts: JobProfitPart[]
   labor: JobProfitLabor[]
   payments: JobProfitPayment[]
+}
+
+export type ProfitCashFlowType = 'payment' | 'operating' | 'inventory'
+
+export interface ProfitCashFlowEvent {
+  id: string
+  date: string
+  type: ProfitCashFlowType
+  orderId: string | null
+  orderNumber: string | null
+  customer: string
+  detail: string
+  category: string | null
+  supplier: string | null
+  documentNumber: string | null
+  paymentMethod: string | null
+  person: string | null
+  amount: number
+  items: { name: string; quantity: number }[]
+}
+
+export interface ProfitCashFlowReport {
+  events: ProfitCashFlowEvent[]
+  totals: {
+    received: number
+    operating: number
+    inventory: number
+    expenses: number
+    net: number
+  }
+  receivables: {
+    total: number
+    count: number
+  }
+  payables: {
+    total: number
+    overdue: number
+    count: number
+  }
 }
 
 export async function getJobProfitReport(input: unknown) {
@@ -286,6 +332,7 @@ export async function getJobProfitReport(input: unknown) {
       select: {
         id: true,
         invoiceNumber: true,
+        otNumber: true,
         title: true,
         serviceDate: true,
         startDateTime: true,
@@ -295,6 +342,7 @@ export async function getJobProfitReport(input: unknown) {
         taxInclusive: true,
         subtotal: true,
         discountAmount: true,
+        manuallyPaid: true,
         customer: { select: { name: true } },
         vehicle: {
           select: {
@@ -321,6 +369,7 @@ export async function getJobProfitReport(input: unknown) {
           select: { id: true, description: true, rate: true, hours: true, total: true },
         },
         payments: {
+          where: { date: { lt } },
           select: { id: true, date: true, amount: true, method: true, receivedBy: true },
           orderBy: { date: 'asc' },
         },
@@ -343,6 +392,8 @@ export async function getJobProfitReport(input: unknown) {
           : record.totalAmount > 0
             ? record.totalAmount
             : record.cost
+      const documentTotal =
+        record.totalAmount > 0 ? record.totalAmount : record.cost > 0 ? record.cost : workAmount
       const partsCost = record.partItems.reduce(
         (sum, part) => sum + part.unitCost * part.quantity,
         0
@@ -357,7 +408,10 @@ export async function getJobProfitReport(input: unknown) {
       return {
         id: record.id,
         date: zonedDayKey(record.startDateTime ?? record.serviceDate, tz),
-        orderNumber: record.invoiceNumber || `OT-${record.id.slice(-8).toUpperCase()}`,
+        orderNumber:
+          record.invoiceNumber ||
+          record.otNumber ||
+          `OT-${record.id.slice(-8).toUpperCase()}`,
         customer: record.customer?.name || record.vehicle?.customer?.name || '',
         vehicle: record.vehicle
           ? [record.vehicle.make, record.vehicle.model, record.vehicle.licensePlate]
@@ -366,11 +420,13 @@ export async function getJobProfitReport(input: unknown) {
           : '',
         title: record.title,
         workAmount: round(workAmount),
+        documentTotal: round(documentTotal),
         laborAmount: round(laborRevenue),
         partsCost: round(partsCost),
         utility: round(workAmount - partsCost),
         paid: round(paid),
-        credit: round(Math.max(0, workAmount - paid)),
+        credit: round(Math.max(0, documentTotal - paid)),
+        manuallyPaid: record.manuallyPaid,
         receivedBy: [...received.entries()]
           .map(([name, amount]) => `${name} ${amount.toFixed(2)}`)
           .join(' · '),
@@ -399,6 +455,276 @@ export async function getJobProfitReport(input: unknown) {
     })
 
     return { rows }
+  })
+}
+
+export async function getProfitCashFlowReport(input: unknown): Promise<
+  ReturnType<typeof withAuth<ProfitCashFlowReport>>
+> {
+  const data = rangeSchema.parse(input)
+  if (data.startDate > data.endDate) throw new Error('The start date must be before the end date')
+
+  return withAuth(async (ctx) => {
+    if (!ctx.isAdmin) throw new Error('Only owners and admins can see this report.')
+
+    const tz = await workshopTimeZone(ctx.organizationId)
+    const { gte, lt } = workshopDayRange(data.startDate, data.endDate, tz, {
+      start: new Date(),
+      end: new Date(),
+    })
+
+    const [payments, expenses, purchasePayments, receivableRecords, payableRecords] =
+      await Promise.all([
+        db.payment.findMany({
+          where: {
+            date: { gte, lt },
+            serviceRecord: {
+              organizationId: ctx.organizationId,
+              isProforma: false,
+            },
+          },
+          select: {
+            id: true,
+            date: true,
+            amount: true,
+            method: true,
+            receivedBy: true,
+            serviceRecord: {
+              select: {
+                id: true,
+                invoiceNumber: true,
+                otNumber: true,
+                title: true,
+                customer: { select: { name: true } },
+                vehicle: {
+                  select: {
+                    make: true,
+                    model: true,
+                    licensePlate: true,
+                    customer: { select: { name: true } },
+                  },
+                },
+              },
+            },
+          },
+          orderBy: { date: 'asc' },
+        }),
+        db.expense.findMany({
+          where: {
+            organizationId: ctx.organizationId,
+            status: 'posted',
+            kind: 'operating',
+            date: { gte, lt },
+          },
+          select: {
+            id: true,
+            date: true,
+            amount: true,
+            category: true,
+            description: true,
+            paymentMethod: true,
+            spentBy: true,
+            supplier: true,
+            documentNumber: true,
+            items: { select: { name: true, quantity: true } },
+          },
+          orderBy: { date: 'asc' },
+        }),
+        db.purchasePayment.findMany({
+          where: {
+            date: { gte, lt },
+            voidedAt: null,
+            organizationId: ctx.organizationId,
+            expense: { kind: 'inventory_purchase', status: 'posted' },
+          },
+          select: {
+            id: true,
+            date: true,
+            amount: true,
+            paymentMethod: true,
+            spentBy: true,
+            note: true,
+            expense: {
+              select: {
+                id: true,
+                purchaseType: true,
+                supplier: true,
+                supplierRef: { select: { name: true } },
+                documentNumber: true,
+                description: true,
+                spentBy: true,
+                items: { select: { name: true, quantity: true } },
+              },
+            },
+          },
+          orderBy: { date: 'asc' },
+        }),
+        db.serviceRecord.findMany({
+          where: {
+            organizationId: ctx.organizationId,
+            isProforma: false,
+            status: { not: 'cancelled' },
+            OR: [{ startDateTime: { lt } }, { startDateTime: null, serviceDate: { lt } }],
+          },
+          select: {
+            totalAmount: true,
+            cost: true,
+            payments: { where: { date: { lt } }, select: { amount: true } },
+          },
+        }),
+        db.expense.findMany({
+          where: {
+            organizationId: ctx.organizationId,
+            kind: 'inventory_purchase',
+            status: 'posted',
+            purchaseType: 'credit',
+            date: { lt },
+          },
+          select: {
+            amount: true,
+            dueDate: true,
+            purchasePayments: {
+              where: { date: { lt }, voidedAt: null },
+              select: { amount: true },
+            },
+          },
+        }),
+      ])
+
+    const paymentEvents: ProfitCashFlowEvent[] = payments.map((payment) => {
+      const record = payment.serviceRecord
+      return {
+        id: `payment-${payment.id}`,
+        date: zonedDayKey(payment.date, tz),
+        type: 'payment',
+        orderId: record.id,
+        orderNumber:
+          record.invoiceNumber ||
+          record.otNumber ||
+          `OT-${record.id.slice(-8).toUpperCase()}`,
+        customer: record.customer?.name || record.vehicle?.customer?.name || '',
+        detail: record.title,
+        category: null,
+        supplier: null,
+        documentNumber: null,
+        paymentMethod: payment.method,
+        person: payment.receivedBy?.trim() || null,
+        amount: round(payment.amount),
+        items: [],
+      }
+    })
+
+    const expenseEvents: ProfitCashFlowEvent[] = expenses.map((expense) => ({
+      id: `expense-${expense.id}`,
+      date: zonedDayKey(expense.date, tz),
+      type: 'operating',
+      orderId: null,
+      orderNumber: null,
+      customer: '',
+      detail: expense.description ?? '',
+      category: expense.category,
+      supplier: expense.supplier,
+      documentNumber: expense.documentNumber,
+      paymentMethod: expense.paymentMethod,
+      person: expense.spentBy?.trim() || null,
+      amount: round(expense.amount),
+      items: expense.items.map((item) => ({ name: item.name, quantity: item.quantity })),
+    }))
+
+    const purchaseEvents: ProfitCashFlowEvent[] = purchasePayments.map((payment) => {
+      const expense = payment.expense
+      const baseDetail = expense.description?.trim() ?? ''
+      const isCredit = expense.purchaseType === 'credit'
+      return {
+        id: `purchase-payment-${payment.id}`,
+        date: zonedDayKey(payment.date, tz),
+        type: 'inventory',
+        orderId: expense.id,
+        orderNumber: null,
+        customer: '',
+        detail: isCredit ? `Abono${baseDetail ? ` · ${baseDetail}` : ''}` : baseDetail,
+        category: 'inventory',
+        supplier: expense.supplierRef?.name ?? expense.supplier,
+        documentNumber: expense.documentNumber,
+        paymentMethod: payment.paymentMethod,
+        person: payment.spentBy?.trim() || expense.spentBy?.trim() || null,
+        amount: round(payment.amount),
+        items: expense.items.map((item) => ({ name: item.name, quantity: item.quantity })),
+      }
+    })
+
+    const typeOrder: Record<ProfitCashFlowType, number> = {
+      payment: 0,
+      operating: 1,
+      inventory: 2,
+    }
+    const events = [...paymentEvents, ...expenseEvents, ...purchaseEvents].sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        typeOrder[a.type] - typeOrder[b.type] ||
+        a.id.localeCompare(b.id)
+    )
+
+    const totals = events.reduce(
+      (sum, event) => {
+        if (event.type === 'payment') sum.received += event.amount
+        else if (event.type === 'inventory') sum.inventory += event.amount
+        else sum.operating += event.amount
+        return sum
+      },
+      { received: 0, operating: 0, inventory: 0, expenses: 0, net: 0 }
+    )
+    totals.received = round(totals.received)
+    totals.operating = round(totals.operating)
+    totals.inventory = round(totals.inventory)
+    totals.expenses = round(totals.operating + totals.inventory)
+    totals.net = round(totals.received - totals.expenses)
+
+    let receivableTotal = 0
+    let receivableCount = 0
+    for (const record of receivableRecords) {
+      const documentTotal =
+        record.totalAmount > 0 ? record.totalAmount : record.cost > 0 ? record.cost : 0
+      const paid = record.payments.reduce((sum, payment) => sum + payment.amount, 0)
+      const due = Math.max(0, documentTotal - paid)
+      if (due > 0.005) {
+        receivableTotal += due
+        receivableCount += 1
+      }
+    }
+
+    const cutoff = new Date(lt.getTime() - 1)
+    let payableTotal = 0
+    let payableOverdue = 0
+    let payableCount = 0
+    for (const record of payableRecords) {
+      const state = purchasePaymentState({
+        amount: record.amount,
+        dueDate: record.dueDate,
+        payments: record.purchasePayments,
+        timeZone: tz,
+        reference: cutoff,
+      })
+      if (state.balance > 0.005) {
+        payableTotal += state.balance
+        payableCount += 1
+        if (state.overdue) payableOverdue += state.balance
+      }
+    }
+
+    return {
+      events,
+      totals,
+      receivables: {
+        total: round(receivableTotal),
+        count: receivableCount,
+      },
+      payables: {
+        total: roundMoney(payableTotal),
+        overdue: roundMoney(payableOverdue),
+        count: payableCount,
+      },
+    }
   })
 }
 export async function getDefaultProfitRange() {

@@ -94,6 +94,8 @@ model Organization {
   salaryAttendance            SalaryAttendance[]
   expenses                    Expense[]
   paymentRecipients           PaymentRecipient[]
+  suppliers                   Supplier[]
+  purchasePayments            PurchasePayment[]
 
   @@map("organizations")
 }
@@ -127,6 +129,8 @@ model Expense {
   kind           String    @default("operating")
   /// posted = active; voided = reversed (inventory purchases only).
   status         String    @default("posted")
+  /// cash = paid in full at purchase; credit = paid by installments.
+  purchaseType   String    @default("cash")
   category       String    @default("other")
   description    String?
   amount         Float
@@ -135,7 +139,12 @@ model Expense {
   /// Name of the person who made the purchase/paid the expense.
   spentBy        String?
   receiptUrl     String?
+  /// Snapshot of the supplier name. Kept for legacy rows and history.
   supplier       String?
+  supplierId     String?
+  supplierRef    Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  /// Credit due date for inventory purchases. Null = no due date.
+  dueDate        DateTime?
   documentNumber String?
   voidedAt       DateTime?
   voidedById     String?
@@ -150,12 +159,74 @@ model Expense {
   createdById String?
   createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
-  items          ExpenseItem[]
-  stockMovements StockMovement[]
+  items            ExpenseItem[]
+  stockMovements   StockMovement[]
+  purchasePayments PurchasePayment[]
 
   @@index([organizationId, date])
   @@index([organizationId, kind, date])
+  @@index([organizationId, supplierId])
   @@map("expenses")
+}
+
+/// A company the workshop buys inventory from. Debt is derived from credit
+/// inventory purchases and their payments, never stored here.
+model Supplier {
+  id             String   @id @default(cuid())
+  name           String
+  /// trim + collapse spaces + lowercase, unique per workshop.
+  normalizedName String
+  phone          String?
+  email          String?
+  taxId          String?
+  notes          String?
+  isActive       Boolean  @default(true)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  expenses Expense[]
+
+  @@unique([organizationId, normalizedName])
+  @@index([organizationId, isActive])
+  @@map("suppliers")
+}
+
+/// A real cash payment against an inventory purchase. Cash purchases get one
+/// initial payment; credit purchases get one row per partial/full payment.
+model PurchasePayment {
+  id            String    @id @default(cuid())
+  amount        Float
+  /// Real date the money left the workshop.
+  date          DateTime
+  paymentMethod String?
+  /// Snapshot of the person who paid this installment.
+  spentBy       String?
+  receiptUrl    String?
+  note          String?
+  voidedAt      DateTime?
+  voidedById    String?
+  voidedBy      User?     @relation("PurchasePaymentVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  voidReason    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  expenseId String
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  createdById     String?
+  createdBy       User?   @relation("PurchasePaymentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  clientRequestId String?
+
+  @@unique([expenseId, clientRequestId])
+  @@index([expenseId])
+  @@index([organizationId, date])
+  @@index([organizationId, voidedAt, date])
+  @@map("purchase_payments")
 }
 
 /// One product line of an inventory purchase. The purchase is stored as an

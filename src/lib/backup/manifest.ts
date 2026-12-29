@@ -362,6 +362,10 @@ export const EXCLUDED_MODELS: Readonly<Record<string, string>> = {
   CustomerSession: 'Portal session, recreated when the customer signs in.',
   CustomerSmsCode: 'One-time code, valid for minutes.',
   DashboardWidget: 'Per-user dashboard layout, tied to user accounts a backup does not carry.',
+  Supplier:
+    'Inventory supplier catalog. Its history lives on inventory purchases, which are not part of the current backup manifest.',
+  PurchasePayment:
+    'Inventory purchase installments. They belong to expenses, which are not part of the current backup manifest.',
   ImportBatch:
     'Spreadsheet import history. Restored rows are rebuilt without their batch id, so an undo after a restore is not offered.',
   ExternalCalendarEvent:

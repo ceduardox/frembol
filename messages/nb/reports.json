@@ -78,7 +78,8 @@
     "grossProfit": "Gross Profit",
     "laborCostDesc": "Wages paid for the work",
     "otherExpensesDesc": "Rent, food, services and other expenses",
-    "grossProfitDesc": "Revenue minus parts and labor cost"
+    "grossProfitDesc": "Revenue minus parts and labor cost",
+    "inventoryPurchases": "Inventory purchases paid"
   },
   "pastDueInvoices": {
     "totalPastDue": "Fakturaer til gode",

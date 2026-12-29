@@ -154,12 +154,16 @@ export async function getRevenueReport(params: ReportRange) {
         },
         select: { amount: true, date: true },
       })
-      const purchaseRows = await db.expense.findMany({
+      const purchaseRows = await db.purchasePayment.findMany({
         where: {
           organizationId,
-          kind: 'inventory_purchase',
-          status: 'posted',
+          voidedAt: null,
           date: { gte: start, lt: end },
+          expense: {
+            organizationId,
+            kind: 'inventory_purchase',
+            status: 'posted',
+          },
         },
         select: { amount: true, date: true },
       })
@@ -169,6 +173,19 @@ export async function getRevenueReport(params: ReportRange) {
         const month = workshopMonthKey(purchase.date, tz)
         purchasesByMonth.set(month, (purchasesByMonth.get(month) ?? 0) + purchase.amount)
         totalInventoryPurchases += purchase.amount
+      }
+      for (const month of purchasesByMonth.keys()) {
+        if (!monthly[month]) {
+          monthly[month] = {
+            revenue: 0,
+            collected: 0,
+            count: 0,
+            partsCost: 0,
+            partsRevenue: 0,
+            laborRevenue: 0,
+            expenses: 0,
+          }
+        }
       }
       for (const expense of expenseRows) {
         const month = workshopMonthKey(expense.date, tz)
@@ -1272,7 +1289,7 @@ export async function getPeopleCashReport(params: ReportRange) {
     async ({ organizationId }) => {
       const { start, end } = await reportWindow(organizationId, params)
 
-      const [payments, expenses] = await Promise.all([
+      const [payments, expenses, purchasePayments] = await Promise.all([
         db.payment.findMany({
           where: {
             date: { gte: start, lt: end },
@@ -1295,7 +1312,7 @@ export async function getPeopleCashReport(params: ReportRange) {
           where: {
             organizationId,
             status: 'posted',
-            kind: { in: ['operating', 'inventory_purchase'] },
+            kind: 'operating',
             date: { gte: start, lt: end },
           },
           select: {
@@ -1309,6 +1326,34 @@ export async function getPeopleCashReport(params: ReportRange) {
             supplier: true,
             documentNumber: true,
             items: { select: { name: true, quantity: true } },
+          },
+        }),
+        db.purchasePayment.findMany({
+          where: {
+            organizationId,
+            voidedAt: null,
+            date: { gte: start, lt: end },
+            expense: {
+              organizationId,
+              kind: 'inventory_purchase',
+              status: 'posted',
+            },
+          },
+          select: {
+            id: true,
+            date: true,
+            amount: true,
+            spentBy: true,
+            note: true,
+            expense: {
+              select: {
+                spentBy: true,
+                supplier: true,
+                supplierRef: { select: { name: true } },
+                documentNumber: true,
+                items: { select: { name: true, quantity: true } },
+              },
+            },
           },
         }),
       ])
@@ -1375,6 +1420,35 @@ export async function getPeopleCashReport(params: ReportRange) {
           type: expense.kind === 'inventory_purchase' ? 'inventory' : 'operating',
           description: detail || '-',
           amount: expense.amount,
+        })
+      }
+
+      for (const payment of purchasePayments) {
+        const expense = payment.expense
+        const name = payment.spentBy?.trim() || expense.spentBy?.trim() || ''
+        const person = ensurePerson(name)
+        person.spentInventory += payment.amount
+        person.spentTotal += payment.amount
+        person.spentCount += 1
+        const items = expense.items
+          .map((item) => `${item.name} ×${item.quantity}`)
+          .join(', ')
+        const detail = [
+          'Abono',
+          expense.supplierRef?.name ?? expense.supplier,
+          expense.documentNumber,
+          items,
+          payment.note,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        transactions.push({
+          id: `purchase-payment-${payment.id}`,
+          date: payment.date.toISOString(),
+          person: name,
+          type: 'inventory',
+          description: detail || 'Abono',
+          amount: payment.amount,
         })
       }
 

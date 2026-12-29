@@ -230,6 +230,14 @@ export default function ReportsClient({
   })
   const [pendingDateRange, setPendingDateRange] = useState<DateRange>(dateRange)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
+  const [twoMonths, setTwoMonths] = useState(true)
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)')
+    const update = () => setTwoMonths(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
   const [completedOnly, setCompletedOnly] = useState(initialCompletedOnly)
   // Read by fetchReport, so a toggle refetches with the new value straight away
   // rather than with the one its callback closed over.
@@ -683,6 +691,7 @@ export default function ReportsClient({
         partsNetProfit: t('pdf.partsNetProfit'),
         laborRevenue: t('pdf.laborRevenue'),
         otherExpenses: t('revenue.otherExpenses'),
+        inventoryPurchases: t('revenue.inventoryPurchases'),
         grossProfit: t('revenue.grossProfit'),
         netProfit: t('pdf.netProfit'),
         month: t('pdf.month'),
@@ -1045,20 +1054,21 @@ export default function ReportsClient({
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="end">
-                <div className="flex">
+              <PopoverContent
+                className="max-w-[calc(100vw-1rem)] w-auto overflow-hidden p-0"
+                align="end"
+              >
+                <div className="flex flex-col md:flex-row">
                   <Calendar
                     mode="range"
-                    defaultMonth={
-                      dateRange.to
-                        ? new Date(dateRange.to.getFullYear(), dateRange.to.getMonth() - 1)
-                        : dateRange.from
-                    }
+                    defaultMonth={pendingDateRange.from ?? dateRange.from ?? new Date()}
                     selected={pendingDateRange}
-                    onSelect={(range) => range && setPendingDateRange(range)}
-                    numberOfMonths={2}
+                    onSelect={(range) => {
+                      if (range) setPendingDateRange(range)
+                    }}
+                    numberOfMonths={twoMonths ? 2 : 1}
                   />
-                  <div className="border-l p-2 flex flex-col gap-0.5 min-w-[130px]">
+                  <div className="grid grid-cols-2 gap-0.5 border-t p-2 md:flex md:min-w-[130px] md:flex-col md:border-l md:border-t-0">
                     {(() => {
                       const now = new Date()
                       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -1156,7 +1166,17 @@ export default function ReportsClient({
                     })()}
                   </div>
                 </div>
-                <div className="border-t p-3 flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t p-3">
+                  <span className="text-muted-foreground text-xs">
+                    {pendingDateRange.from ? (
+                      <>
+                        {format(pendingDateRange.from, 'dd MMM y')}
+                        {pendingDateRange.to ? ` — ${format(pendingDateRange.to, 'dd MMM y')}` : ''}
+                      </>
+                    ) : (
+                      t('dateRange.pickDate')
+                    )}
+                  </span>
                   <Button
                     size="sm"
                     disabled={!pendingDateRange.from || !pendingDateRange.to}
@@ -1337,6 +1357,17 @@ export default function ReportsClient({
                       </div>
                       <span className="text-sm font-medium tabular-nums">
                         {fmtCurrency(-revenueData.summary.totalExpenses)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-2 rounded-full bg-amber-500" />
+                        <span className="text-sm text-muted-foreground">
+                          {t('revenue.inventoryPurchases')}
+                        </span>
+                      </div>
+                      <span className="text-sm font-medium tabular-nums">
+                        {fmtCurrency(-revenueData.summary.totalInventoryPurchases)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between border-t pt-3">

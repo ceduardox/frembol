@@ -7,12 +7,16 @@ import { getAuthContext } from '@/lib/get-auth-context'
 import { resolveWorkshopLocale } from '@/i18n/locale-from-request'
 import { formatCurrency, formatDateForPdf } from '@/lib/format'
 import { resolveCurrencyCode, resolveCurrencyFormat } from '@/lib/currencies'
-import { getJobProfitReport } from '@/features/salaries/Actions/profitActions'
-import { getExpenses } from '@/features/expenses/Actions/expenseActions'
-import { getInventoryPurchases } from '@/features/expenses/Actions/purchaseActions'
+import {
+  getJobProfitReport,
+  getProfitCashFlowReport,
+} from '@/features/salaries/Actions/profitActions'
 import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
 import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
-import { buildPlanillaModel } from '@/features/salaries/Lib/planilla'
+import {
+  buildCashFlowModel,
+  buildJobReferentialModel,
+} from '@/features/salaries/Lib/planilla'
 import { ProfitPlanillaPdf } from '@/features/salaries/Pdf/ProfitPlanillaPdf'
 import { getCachedPdf, pdfCacheKey, setCachedPdf } from '@/lib/pdf-cache'
 import { loadPrintLogo, resolvePrintLogoPath } from '@/features/reports/Lib/printLogo'
@@ -56,7 +60,7 @@ export async function GET(request: Request) {
             ? 1.45
             : 1
 
-  const [settings, locale, recipientsSetting, jobsResult, expensesResult, purchasesResult] = await Promise.all([
+  const [settings, locale, recipientsSetting, cashResult, jobsResult] = await Promise.all([
     db.appSetting.findMany({
       where: {
         organizationId: ctx.organizationId,
@@ -84,15 +88,11 @@ export async function GET(request: Request) {
       select: { name: true },
       orderBy: { name: 'asc' },
     }),
+    getProfitCashFlowReport({ startDate: from, endDate: to }),
     getJobProfitReport({ startDate: from, endDate: to }),
-    getExpenses({ from, to }),
-    getInventoryPurchases({ from, to }).catch(() => ({
-      success: false as const,
-      data: null,
-    })),
   ])
 
-  if (!jobsResult.success || !jobsResult.data) {
+  if (!cashResult.success || !cashResult.data || !jobsResult.success || !jobsResult.data) {
     return NextResponse.json({ error: 'Report unavailable' }, { status: 400 })
   }
 
@@ -100,7 +100,7 @@ export async function GET(request: Request) {
   const logoPath = await resolvePrintLogoPath(ctx.organizationId, settingsMap)
   const logoFile = await loadPrintLogo(logoPath)
   const cacheKey = pdfCacheKey({
-    renderer: 'planilla-v21',
+    renderer: 'planilla-v23',
     organizationId: ctx.organizationId,
     from,
     to,
@@ -113,15 +113,8 @@ export async function GET(request: Request) {
       ? `${logoFile.buffer.length}:${logoFile.buffer.subarray(0, 32).toString('hex')}`
       : '',
     recipients: recipientsSetting,
-    rows: jobsResult.data.rows,
-    expenses:
-      expensesResult.success && expensesResult.data
-        ? { expenses: expensesResult.data.expenses, total: expensesResult.data.total }
-        : null,
-    purchases:
-      purchasesResult.success && purchasesResult.data
-        ? { purchases: purchasesResult.data.purchases, total: purchasesResult.data.total }
-        : null,
+    cashFlow: cashResult.data,
+    jobs: jobsResult.data.rows,
     hiddenColumns,
   })
   const cached = getCachedPdf(cacheKey)
@@ -129,7 +122,7 @@ export async function GET(request: Request) {
     return new NextResponse(new Uint8Array(cached), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="planilla-${from}-${to}.pdf"`,
+        'Content-Disposition': `inline; filename="rentabilidad-${from}-${to}.pdf"`,
         'Cache-Control': 'no-store, max-age=0, must-revalidate',
       },
     })
@@ -151,75 +144,38 @@ export async function GET(request: Request) {
       settingsMap['workshop.dateFormat'],
       settingsMap['workshop.timezone']
     )
+  const categoryLabel = (category: string) =>
+    (expenseCategories as readonly string[]).includes(category)
+      ? tExpenses(`categories.${category}`)
+      : category
+  const methodLabel = (method: string | null) => {
+    if (!method) return '-'
+    return (['cash', 'transfer', 'card', 'qr', 'other'] as readonly string[]).includes(method)
+      ? tExpenses(`paymentMethods.${method}`)
+      : method
+  }
+  const statusLabel = (tone: 'pending' | 'partial' | 'paid') =>
+    t(tone === 'paid' ? 'paidStatus' : tone === 'partial' ? 'partial' : 'pending')
 
-  const expenseRows =
-    expensesResult.success && expensesResult.data
-      ? expensesResult.data.expenses.map((expense) => ({
-          date: date(expense.date),
-          category: (expenseCategories as readonly string[]).includes(expense.category)
-            ? tExpenses(`categories.${expense.category}`)
-            : expense.category,
-          description: expense.description || '-',
-          spentBy: expense.spentBy || '-',
-          method: expense.paymentMethod
-            ? (['cash', 'transfer', 'card', 'qr', 'other'] as readonly string[]).includes(
-                expense.paymentMethod
-              )
-              ? tExpenses(`paymentMethods.${expense.paymentMethod}`)
-              : expense.paymentMethod
-            : '-',
-          amount: money(expense.amount),
-        }))
-      : []
-
-
-  const planillaExpenses = expensesResult.success && expensesResult.data
-    ? expensesResult.data.expenses.map((expense) => ({
-        date: expense.date.slice(0, 10),
-        category: (expenseCategories as readonly string[]).includes(expense.category)
-          ? tExpenses(`categories.${expense.category}`)
-          : expense.category,
-        description: expense.description ?? '',
-        spentBy: expense.spentBy ?? '',
-        amount: expense.amount,
-        kind: 'operating' as const,
-      }))
-    : []
-  const planillaPurchases =
-    purchasesResult.success && purchasesResult.data
-      ? purchasesResult.data.purchases
-          .filter((purchase) => purchase.status === 'posted')
-          .map((purchase) => ({
-            date: purchase.date.slice(0, 10),
-            category: t('inventoryPurchases'),
-            description: [
-              purchase.supplier,
-              purchase.documentNumber,
-              purchase.items.map((item) => `${item.name} ×${item.quantity}`).join(', '),
-            ]
-              .filter(Boolean)
-              .join(' · '),
-            spentBy: purchase.spentBy ?? '',
-            amount: purchase.amount,
-            kind: 'inventory' as const,
-          }))
-      : []
-  const model = buildPlanillaModel(jobsResult.data.rows, {
-    configuredRecipients: recipientsSetting.map((recipient) => recipient.name),
+  const model = buildCashFlowModel(cashResult.data.events, {
     unassignedLabel: t('unassigned'),
+    paymentLabel: t('cobro'),
+    operatingLabel: t('operatingExpenses'),
+    inventoryLabel: t('inventoryPurchases'),
+    categoryLabel,
+    methodLabel,
     money,
     date,
     dayLabel: (isoDate) =>
       new Intl.DateTimeFormat(locale, { weekday: 'long' })
         .format(new Date(`${isoDate}T12:00:00`))
         .toUpperCase(),
-    statusLabel: (tone) =>
-      t(tone === 'paid' ? 'paidStatus' : tone === 'partial' ? 'partial' : 'pending'),
-    dayExpensesLabel: t('dayExpenses'),
-    expensesTotal:
-      expensesResult.success && expensesResult.data ? expensesResult.data.total : 0,
-    expenses: planillaExpenses,
-    purchases: planillaPurchases,
+  })
+  const jobsModel = buildJobReferentialModel(jobsResult.data.rows, {
+    money,
+    date,
+    statusLabel,
+    manualPaidMemo: t('manualPaidMemo'),
   })
 
   const element = React.createElement(ProfitPlanillaPdf, {
@@ -230,45 +186,62 @@ export async function GET(request: Request) {
     rangeLabel: `${date(from)} - ${date(to)}`,
     generatedLabel: date(todayIso()),
     days: model.days,
-    recipients: model.recipients,
+    totals: {
+      received: model.totals.received,
+      operating: model.totals.operating,
+      inventory: model.totals.inventory,
+      expenses: model.totals.expenses,
+      net: model.totals.net,
+    },
+    receivable: {
+      total: money(cashResult.data.receivables.total),
+      count: cashResult.data.receivables.count,
+    },
+    payable: {
+      total: money(cashResult.data.payables.total),
+      overdue: money(cashResult.data.payables.overdue),
+      count: cashResult.data.payables.count,
+    },
+    jobs: jobsModel,
     hiddenColumns,
-    expenses: expenseRows,
-    totals: model.totals,
     labels: {
-      title: t('planillaTitle'),
-      subtitle: t('planillaSubtitle'),
+      title: t('cashFlow'),
+      subtitle: t('cashFlowSubtitle'),
       date: t('date'),
+      type: t('type'),
+      orderNumber: t('orderNumber'),
       customer: t('customer'),
       detail: t('detail'),
-      pu: t('planillaPu'),
-      materials: t('materials'),
-      pm: t('planillaPm'),
-      utility: t('utility'),
-      orderNumber: t('orderNumber'),
-      amount: t('workAmount'),
-      paid: t('paid'),
-      credit: t('credit'),
-      status: t('status'),
-      cash: t('cash'),
-      receivedBy: t('receivedBy'),
-      receivedByDetail: t('receivedByDetail'),
+      person: t('person'),
+      method: tExpenses('paymentMethod'),
+      income: t('cobro'),
+      expense: t('expenseAmountColumn'),
+      net: t('netUtility'),
       totals: t('totals'),
       generated: t('generated'),
       footer: t('historyFooter'),
       empty: t('planillaEmpty'),
+      received: t('cobro'),
+      operating: t('operatingExpenses'),
+      inventory: t('inventoryPurchasesPaid'),
+      receivable: t('receivable'),
+      payable: t('payable'),
+      overdue: t('overdue'),
+      cashBasisNote: t('cashBasisNote'),
+      referentialTitle: t('jobUtilityTitle'),
+      referentialNote: t('jobUtilityNote'),
+      referentialEmpty: t('planillaEmpty'),
+      labor: t('laborDetail'),
+      partsCharged: t('planillaPm'),
+      materialUsed: t('materialUsed'),
+      jobUtility: t('jobUtility'),
+      paid: t('paid'),
+      credit: t('credit'),
+      status: t('status'),
       pending: t('pending'),
       partial: t('partial'),
       paidStatus: t('paidStatus'),
-      expenses: t('expenses'),
-      netUtility: t('netUtility'),
-      expensesColumn: t('expensesColumn'),
-      expenseAmountColumn: t('expenseAmountColumn'),
-      spentBy: t('spentBy'),
-      expenseCategory: tExpenses('category'),
-      expenseDescription: tExpenses('descriptionLabel'),
-      expenseMethod: tExpenses('paymentMethod'),
-      expenseSpentBy: tExpenses('spentBy'),
-      expenseAmount: tExpenses('amount'),
+      manualPaidMemo: t('manualPaidMemo'),
     },
   })
 
@@ -278,25 +251,8 @@ export async function GET(request: Request) {
   return new NextResponse(buffer, {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="planilla-${from}-${to}.pdf"`,
+      'Content-Disposition': `inline; filename="rentabilidad-${from}-${to}.pdf"`,
       'Cache-Control': 'no-store, max-age=0, must-revalidate',
     },
   })
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

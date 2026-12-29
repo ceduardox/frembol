@@ -210,7 +210,7 @@
     "tenureYears": "{count} y",
     "tenureMonths": "{count} m",
     "tenureDays": "{count} d",
-    "payable": "To pay",
+    "payable": "Payable",
     "against": "In arrears",
     "upToDate": "Up to date",
     "history": "History",
@@ -328,6 +328,17 @@
     "filterWeek": "This week",
     "filterMonth": "This month",
     "materialsExpenses": "Material expenses",
-    "operatingExpenses": "Operating expenses"
+    "operatingExpenses": "Operating expenses",
+    "cashFlow": "Cash flow",
+    "cashFlowSubtitle": "Collections, expenses and purchases by real date",
+    "receivable": "Receivable",
+    "noCashMovement": "No collections or expenses in this period",
+    "manualPaidMemo": "Marked paid without recorded cash",
+    "cashBasisNote": "Cash basis: collections and expenses appear on their real date. Cash purchases are deducted on the purchase date and credit purchases on each payment date; unpaid balances stay in Payables. Materials used are informational.",
+    "person": "Person",
+    "inventoryPurchasesPaid": "Inventory purchases paid",
+    "inventoryPayment": "Purchase installment",
+    "overdue": "Overdue",
+    "openPurchases": "open purchases"
   }
 }

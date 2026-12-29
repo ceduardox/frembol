@@ -1,308 +1,286 @@
 import { formatQuantity } from '@/lib/format-quantity'
-import type { JobProfitRow } from '../Actions/profitActions'
 import type {
-  PlanillaStatusTone,
-  ProfitPlanillaDay,
-  ProfitPlanillaRow,
-} from '../Pdf/ProfitPlanillaPdf'
+  JobProfitRow,
+  ProfitCashFlowEvent,
+  ProfitCashFlowType,
+} from '../Actions/profitActions'
 
-export interface PlanillaExpense {
+export type PlanillaStatusTone = 'pending' | 'partial' | 'paid'
+
+export interface CashFlowRow {
+  id: string
+  type: ProfitCashFlowType
+  typeLabel: string
   date: string
-  category: string
-  description: string
-  spentBy?: string
-  amount: number
-  kind?: 'operating' | 'inventory'
+  orderNumber: string
+  customer: string
+  detail: string
+  person: string
+  method: string
+  income: string
+  expense: string
+  net: string
+  netTone: 'in' | 'out'
 }
 
-export interface PlanillaBuildOptions {
-  configuredRecipients: string[]
+export interface CashFlowDay {
+  dateKey: string
+  dayLabel: string
+  dateLabel: string
+  rows: CashFlowRow[]
+}
+
+export interface CashFlowTotals {
+  received: string
+  operating: string
+  inventory: string
+  expenses: string
+  net: string
+  raw: {
+    received: number
+    operating: number
+    inventory: number
+    expenses: number
+    net: number
+  }
+}
+
+export interface CashFlowModel {
+  days: CashFlowDay[]
+  totals: CashFlowTotals
+}
+
+export interface CashFlowBuildOptions {
   unassignedLabel: string
+  paymentLabel: string
+  operatingLabel: string
+  inventoryLabel: string
+  categoryLabel?: (category: string) => string
+  methodLabel?: (method: string | null) => string
   money: (value: number) => string
   date: (isoDate: string) => string
   dayLabel: (isoDate: string) => string
-  statusLabel: (tone: PlanillaStatusTone) => string
-  /** Label for the dedicated row that lists a day's business expenses. */
-  dayExpensesLabel?: string
-  /** Business expenses in the same window; they reduce net utility. */
-  expensesTotal?: number
-  expenses?: PlanillaExpense[]
-  /** Inventory purchases in the same window; cash-basis cost, not materials twice. */
-  purchases?: PlanillaExpense[]
 }
 
-export interface PlanillaTotals {
-  pm: string
-  utility: string
-  amount: string
-  paid: string
-  credit: string
-  payments: string[]
-  expenses: string
-  materialsCost: string
-  routeExpenses: string
-  inventoryPurchases: string
-  netUtility: string
-}
-
-export interface PlanillaModel {
-  days: ProfitPlanillaDay[]
-  recipients: string[]
-  totals: PlanillaTotals
-}
-
-export function planillaStatusTone(amount: number, paid: number): PlanillaStatusTone {
-  if (amount > 0 && paid >= amount - 0.005) return 'paid'
+export function planillaStatusTone(documentTotal: number, paid: number): PlanillaStatusTone {
+  if (documentTotal > 0 && paid >= documentTotal - 0.005) return 'paid'
   if (paid > 0) return 'partial'
   return 'pending'
 }
 
-/**
- * The weekly sheet's rows, shared by the HTML screen and the PDF so both
- * read the same order and the same formula. A hidden part stays out of the
- * sheet and its material cost, exactly as it does on the customer document.
- */
-export function buildPlanillaModel(
-  jobs: JobProfitRow[],
-  options: PlanillaBuildOptions
-): PlanillaModel {
-  const recipientNames = new Set(options.configuredRecipients)
-  let hasUnassignedPayment = false
-  for (const job of jobs) {
-    for (const payment of job.payments) {
-      if (payment.receivedBy) recipientNames.add(payment.receivedBy)
-      else hasUnassignedPayment = true
-    }
+const round = (value: number) => Math.round(value * 100) / 100
+
+export function buildCashFlowModel(
+  events: ProfitCashFlowEvent[],
+  options: CashFlowBuildOptions
+): CashFlowModel {
+  const typeLabels: Record<ProfitCashFlowType, string> = {
+    payment: options.paymentLabel,
+    operating: options.operatingLabel,
+    inventory: options.inventoryLabel,
   }
-
-  const recipients = [...recipientNames].sort((a, b) => a.localeCompare(b))
-  if (hasUnassignedPayment) recipients.push(options.unassignedLabel)
-
-  const sortedJobs = [...jobs].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.orderNumber.localeCompare(b.orderNumber)
+  const typeOrder: Record<ProfitCashFlowType, number> = {
+    payment: 0,
+    operating: 1,
+    inventory: 2,
+  }
+  const categories = options.categoryLabel ?? ((value: string) => value)
+  const methods = options.methodLabel ?? ((value: string | null) => value ?? '')
+  const sorted = [...events].sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      typeOrder[a.type] - typeOrder[b.type] ||
+      a.id.localeCompare(b.id)
   )
-  const byDay = new Map<string, ProfitPlanillaDay>()
-  const totalPayments = recipients.map(() => 0)
-  const rowCosts = new Map<ProfitPlanillaRow, number>()
-  const rowUtilities = new Map<ProfitPlanillaRow, number>()
-  const dayCharged = new Map<string, number>()
-  let totalPm = 0
-  let totalLabor = 0
-  let totalCharged = 0
-  let totalPaid = 0
-  let totalCredit = 0
 
-  for (const job of sortedJobs) {
-    const visibleParts = job.parts.filter((part) => part.showInPdf !== false)
-    const partsPrice = visibleParts.reduce(
-      (sum, part) => sum + (part.revenue ?? part.total),
-      0
-    )
-    const partsCost = visibleParts.reduce(
-      (sum, part) => sum + part.unitCost * part.quantity,
-      0
-    )
-    const laborAmount = job.laborAmount
-    const charged = laborAmount + partsPrice
-    const paid = job.paid
-    const credit = Math.max(0, charged - paid)
-    const tone = planillaStatusTone(charged, paid)
-    const rowUtility = laborAmount + partsPrice
-    const paymentMap = new Map<string, number>()
-    for (const payment of job.payments) {
-      const key = payment.receivedBy || options.unassignedLabel
-      paymentMap.set(key, (paymentMap.get(key) ?? 0) + payment.amount)
+  const byDay = new Map<string, CashFlowDay>()
+  const totals = { received: 0, operating: 0, inventory: 0, expenses: 0, net: 0 }
+
+  for (const event of sorted) {
+    const category = event.category ? categories(event.category) : ''
+    const items = event.items
+      .map((item) => `${item.name} ×${formatQuantity(item.quantity)}`)
+      .join(', ')
+    const detail =
+      event.type === 'payment'
+        ? event.detail?.trim() || '-'
+        : event.type === 'inventory'
+          ? [
+              event.detail?.trim().startsWith('Abono') ? event.detail.trim() : '',
+              event.supplier,
+              event.documentNumber,
+              items || (event.detail?.trim().startsWith('Abono') ? '' : event.detail),
+            ]
+              .filter(Boolean)
+              .join(' · ') || '-'
+          : [category, event.detail?.trim()].filter(Boolean).join(' · ') || '-'
+    const method = event.paymentMethod ? methods(event.paymentMethod) : '-'
+    const isIncome = event.type === 'payment'
+    const row: CashFlowRow = {
+      id: event.id,
+      type: event.type,
+      typeLabel: typeLabels[event.type],
+      date: options.date(event.date),
+      orderNumber: event.orderNumber ?? '',
+      customer: event.customer || '',
+      detail,
+      person: event.person?.trim() || options.unassignedLabel,
+      method: method || '-',
+      income: isIncome ? options.money(event.amount) : '',
+      expense: isIncome ? '' : options.money(event.amount),
+      net: isIncome ? options.money(event.amount) : options.money(-event.amount),
+      netTone: isIncome ? 'in' : 'out',
     }
 
-    let day = byDay.get(job.date)
+    let day = byDay.get(event.date)
     if (!day) {
       day = {
-        dateKey: job.date,
-        dayLabel: options.dayLabel(job.date),
-        dateLabel: options.date(job.date),
+        dateKey: event.date,
+        dayLabel: options.dayLabel(event.date),
+        dateLabel: options.date(event.date),
         rows: [],
       }
-      byDay.set(job.date, day)
+      byDay.set(event.date, day)
     }
-
-    const row: ProfitPlanillaRow = {
-      date: day.rows.length === 0 ? options.date(job.date) : '',
-      customer: job.customer || '-',
-      detail: job.labor.length
-        ? job.labor.map((line) => line.description).filter(Boolean).join('\n')
-        : job.title || '-',
-      pu: options.money(laborAmount),
-      materials: visibleParts.length
-        ? visibleParts
-            .map(
-              (part) =>
-                `${part.name}${part.partNumber ? ` · ${part.partNumber}` : ''} ×${formatQuantity(part.quantity)} — ${options.money(part.unitCost * part.quantity)}`
-            )
-            .join('\n')
-        : '',
-      pm: visibleParts.length ? options.money(partsPrice) : '',
-      utility: options.money(rowUtility),
-      orderNumber: job.orderNumber,
-      amount: options.money(charged),
-      paid: paid > 0 ? options.money(paid) : '',
-      credit: credit > 0 ? options.money(credit) : '',
-      status: options.statusLabel(tone),
-      statusTone: tone,
-      // Material costs stay beside each item in the materials column; the
-      // Gastos and Monto gasto columns belong to the day's expense row.
-      expenses: '',
-      expenseItems: undefined,
-      expenseAmount: '',
-      spentBy: '',
-      payments: recipients.map((recipient) => {
-        const value = paymentMap.get(recipient) ?? 0
-        return value > 0 ? options.money(value) : ''
-      }),
-    }
-
-    rowCosts.set(row, partsCost)
-    rowUtilities.set(row, rowUtility)
-    totalPm += partsPrice
-    totalLabor += laborAmount
-    totalCharged += charged
-    dayCharged.set(job.date, (dayCharged.get(job.date) ?? 0) + charged)
-    totalPaid += paid
-    totalCredit += credit
-    recipients.forEach((recipient, index) => {
-      totalPayments[index] += paymentMap.get(recipient) ?? 0
-    })
     day.rows.push(row)
+
+    if (isIncome) {
+      totals.received += event.amount
+    } else if (event.type === 'inventory') {
+      totals.inventory += event.amount
+    } else {
+      totals.operating += event.amount
+    }
   }
 
-  const expensesByDay = new Map<string, PlanillaExpense[]>()
-  const allExpenses: PlanillaExpense[] = [
-    ...(options.expenses ?? []).map((expense) => ({
-      ...expense,
-      kind: expense.kind ?? ('operating' as const),
-    })),
-    ...(options.purchases ?? []).map((expense) => ({
-      ...expense,
-      kind: 'inventory' as const,
-    })),
-  ]
-  for (const expense of allExpenses) {
-    const key = expense.date.slice(0, 10)
-    const list = expensesByDay.get(key)
-    if (list) list.push(expense)
-    else expensesByDay.set(key, [expense])
-  }
-
-  for (const [date, dayExpenses] of expensesByDay) {
-    let day = byDay.get(date)
-    if (!day) {
-      day = {
-        dateKey: date,
-        dayLabel: options.dayLabel(date),
-        dateLabel: options.date(date),
-        rows: [],
-      }
-      byDay.set(date, day)
-    }
-    const expenseLabel = (expense: PlanillaExpense) => {
-      const category = expense.category?.trim() || options.unassignedLabel
-      const description = expense.description ? ` · ${expense.description}` : ''
-      const spentBy = expense.spentBy?.trim() ? ` · ${expense.spentBy.trim()}` : ''
-      return `${category}${description}${spentBy}`
-    }
-    const detail = dayExpenses
-      .map(
-        (expense, index) =>
-          `${index + 1}. ${expenseLabel(expense)} — ${options.money(expense.amount)}`
-      )
-      .join('\n')
-    const dayExpenseTotal = dayExpenses.reduce((sum, expense) => sum + expense.amount, 0)
-    const expenseItems = dayExpenses.map((expense, index) => ({
-      label: `${index + 1}. ${expenseLabel(expense)}`,
-      amount: options.money(expense.amount),
-    }))
-    // The day's business expenses get their own row under the day's jobs, so
-    // they are never mingled with a customer's material costs or utility. The
-    // Monto trabajo column shows the day's total charged work on this row.
-    const dayWorkTotal = dayCharged.get(date) ?? 0
-    // This bottom row is the day's subtotal: it shows the day's net utility
-    // (every job's utility minus the day's expenses). The totals map still
-    // stores only the expense impact so summing rows does not double count.
-    const dayJobsUtility = day.rows.reduce(
-      (sum, dayRow) => sum + (rowUtilities.get(dayRow) ?? 0),
-      0
-    )
-    const dayUtilityTotal = dayJobsUtility - dayExpenseTotal
-    const row: ProfitPlanillaRow = {
-      date: day.rows.length === 0 ? options.date(date) : '',
-      customer: '',
-      detail: options.dayExpensesLabel ?? '',
-      pu: '',
-      materials: '',
-      pm: '',
-      utility: options.money(dayUtilityTotal),
-      orderNumber: '',
-      amount: dayWorkTotal > 0 ? options.money(dayWorkTotal) : '',
-      paid: '',
-      credit: '',
-      status: '',
-      statusTone: 'pending',
-      expenses: detail,
-      expenseItems,
-      expenseAmount: options.money(dayExpenseTotal),
-      spentBy: [
-        ...new Set(
-          dayExpenses
-            .map((expense) => expense.spentBy?.trim())
-            .filter((name): name is string => Boolean(name))
-        ),
-      ].join(', '),
-      isDayExpenses: true,
-      payments: recipients.map(() => ''),
-    }
-    rowCosts.set(row, dayExpenseTotal)
-    rowUtilities.set(row, -dayExpenseTotal)
-    day.rows.push(row)
-  }
-
-  const totalGastos = [...rowCosts.values()].reduce((sum, value) => sum + value, 0)
-  const totalUtility = [...rowUtilities.values()].reduce((sum, value) => sum + value, 0)
-  const totalRouteExpenses = (options.expenses ?? []).reduce(
-    (sum, expense) => sum + expense.amount,
-    0
-  )
-  const totalInventoryPurchases = (options.purchases ?? []).reduce(
-    (sum, expense) => sum + expense.amount,
-    0
-  )
+  totals.received = round(totals.received)
+  totals.operating = round(totals.operating)
+  totals.inventory = round(totals.inventory)
+  totals.expenses = round(totals.operating + totals.inventory)
+  totals.net = round(totals.received - totals.expenses)
 
   return {
-    days: [...byDay.values()].sort((a, b) =>
-      (a.dateKey ?? '').localeCompare(b.dateKey ?? '')
-    ),
-    recipients,
+    days: [...byDay.values()].sort((a, b) => a.dateKey.localeCompare(b.dateKey)),
     totals: {
-      pm: options.money(totalPm),
-      utility: options.money(totalUtility),
-      amount: options.money(totalCharged),
-      paid: options.money(totalPaid),
-      credit: options.money(totalCredit),
-      payments: totalPayments.map((value) => (value > 0 ? options.money(value) : '')),
-      expenses: options.money(totalRouteExpenses + totalInventoryPurchases),
-      materialsCost: options.money(
-        totalGastos - totalRouteExpenses - totalInventoryPurchases
-      ),
-      routeExpenses: options.money(totalRouteExpenses),
-      inventoryPurchases: options.money(totalInventoryPurchases),
-      netUtility: options.money(totalUtility),
+      received: options.money(totals.received),
+      operating: options.money(totals.operating),
+      inventory: options.money(totals.inventory),
+      expenses: options.money(totals.expenses),
+      net: options.money(totals.net),
+      raw: totals,
     },
   }
 }
 
+export interface JobReferentialRow {
+  id: string
+  dateKey: string
+  date: string
+  orderNumber: string
+  customer: string
+  vehicle: string
+  labor: string
+  partsCharged: string
+  materialsCost: string
+  utility: string
+  paid: string
+  credit: string
+  status: string
+  statusTone: PlanillaStatusTone
+  materials: string
+  manuallyPaid: boolean
+  manualPaidMemo: string
+}
 
+export interface JobReferentialTotals {
+  labor: string
+  partsCharged: string
+  materialsCost: string
+  utility: string
+  paid: string
+  credit: string
+}
 
+export interface JobReferentialModel {
+  rows: JobReferentialRow[]
+  totals: JobReferentialTotals
+}
 
+export interface JobReferentialOptions {
+  money: (value: number) => string
+  date: (isoDate: string) => string
+  statusLabel: (tone: PlanillaStatusTone) => string
+  manualPaidMemo: string
+}
 
+export function buildJobReferentialModel(
+  jobs: JobProfitRow[],
+  options: JobReferentialOptions
+): JobReferentialModel {
+  const totals = {
+    labor: 0,
+    partsCharged: 0,
+    materialsCost: 0,
+    utility: 0,
+    paid: 0,
+    credit: 0,
+  }
 
+  const rows: JobReferentialRow[] = jobs.map((job) => {
+    const partsCharged = Math.max(0, job.workAmount - job.laborAmount)
+    const materialsCost = job.parts.reduce(
+      (sum, part) => sum + part.unitCost * part.quantity,
+      0
+    )
+    const utility = job.workAmount - materialsCost
+    const documentTotal = job.documentTotal ?? job.workAmount
+    const credit = Math.max(0, documentTotal - job.paid)
+    const tone = planillaStatusTone(documentTotal, job.paid)
 
+    totals.labor += job.laborAmount
+    totals.partsCharged += partsCharged
+    totals.materialsCost += materialsCost
+    totals.utility += utility
+    totals.paid += job.paid
+    totals.credit += credit
 
+    return {
+      id: job.id,
+      dateKey: job.date,
+      date: options.date(job.date),
+      orderNumber: job.orderNumber,
+      customer: job.customer || '-',
+      vehicle: job.vehicle || '',
+      labor: options.money(job.laborAmount),
+      partsCharged: options.money(partsCharged),
+      materialsCost: options.money(materialsCost),
+      utility: options.money(utility),
+      paid: job.paid > 0 ? options.money(job.paid) : options.money(0),
+      credit: options.money(credit),
+      status: options.statusLabel(tone),
+      statusTone: tone,
+      materials: job.parts.length
+        ? job.parts
+            .map(
+              (part) =>
+                `${part.name}${part.partNumber ? ` · ${part.partNumber}` : ''} ×${formatQuantity(part.quantity)}`
+            )
+            .join('\n')
+        : '',
+      manuallyPaid: Boolean(job.manuallyPaid),
+      manualPaidMemo: job.manuallyPaid ? options.manualPaidMemo : '',
+    }
+  })
 
+  return {
+    rows,
+    totals: {
+      labor: options.money(totals.labor),
+      partsCharged: options.money(totals.partsCharged),
+      materialsCost: options.money(totals.materialsCost),
+      utility: options.money(totals.utility),
+      paid: options.money(totals.paid),
+      credit: options.money(totals.credit),
+    },
+  }
+}

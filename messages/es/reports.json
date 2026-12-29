@@ -78,7 +78,8 @@
     "grossProfit": "Utilidad bruta",
     "laborCostDesc": "Pago a trabajadores por el trabajo",
     "otherExpensesDesc": "Alquiler, comida, servicios y otros gastos",
-    "grossProfitDesc": "Ingresos menos costo de repuestos y mano de obra"
+    "grossProfitDesc": "Ingresos menos costo de repuestos y mano de obra",
+    "inventoryPurchases": "Compras de inventario pagadas"
   },
   "pastDueInvoices": {
     "totalPastDue": "Facturas por cobrar",

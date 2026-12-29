@@ -8,8 +8,17 @@ import { resolveWorkshopLocale } from '@/i18n/locale-from-request'
 import { formatCurrency, formatDateForPdf } from '@/lib/format'
 import { resolveCurrencyCode, resolveCurrencyFormat } from '@/lib/currencies'
 import { getExpenses } from '@/features/expenses/Actions/expenseActions'
+import {
+  getInventoryPurchases,
+  getPayables,
+} from '@/features/expenses/Actions/purchaseActions'
 import { expenseCategories } from '@/features/expenses/Schema/expenseSchema'
-import { ExpensesPdf, type ExpensesPdfRow } from '@/features/expenses/Components/ExpensesPdf'
+import {
+  ExpensesPdf,
+  type ExpensesPdfPaymentRow,
+  type ExpensesPdfPurchaseRow,
+  type ExpensesPdfRow,
+} from '@/features/expenses/Components/ExpensesPdf'
 import { addDaysIso, isValidIsoDate, todayIso } from '@/features/salaries/Lib/salaryPeriod'
 import { getCachedPdf, pdfCacheKey, setCachedPdf } from '@/lib/pdf-cache'
 
@@ -29,8 +38,13 @@ export async function GET(request: Request) {
   }
   const spentBy = (url.searchParams.get('spentBy') ?? '').trim().slice(0, 120)
 
-  const [result, settings, locale] = await Promise.all([
+  const [result, purchasesResult, payablesResult, settings, locale] = await Promise.all([
     getExpenses({ from, to, spentBy: spentBy || undefined }),
+    getInventoryPurchases({ from, to, spentBy: spentBy || undefined }).catch(() => ({
+      success: false as const,
+      data: null,
+    })),
+    getPayables().catch(() => ({ success: false as const, data: null })),
     db.appSetting.findMany({
       where: {
         organizationId: ctx.organizationId,
@@ -53,16 +67,24 @@ export async function GET(request: Request) {
   if (!result.success || !result.data) {
     return NextResponse.json({ error: result.error || 'Report unavailable' }, { status: 400 })
   }
+  const purchasesData =
+    purchasesResult.success && purchasesResult.data
+      ? purchasesResult.data
+      : { purchases: [], total: 0, paidTotal: 0, payments: [] }
 
   const settingsMap = Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))
   const cacheKey = pdfCacheKey({
+    renderer: 'expenses-v3',
     organizationId: ctx.organizationId,
     from,
     to,
+    spentBy,
     locale,
     settingsMap,
     expenses: result.data.expenses,
     total: result.data.total,
+    purchases: purchasesData,
+    payables: payablesResult.success && payablesResult.data ? payablesResult.data.totals : null,
   })
   const cached = getCachedPdf(cacheKey)
   if (cached) {
@@ -94,6 +116,20 @@ export async function GET(request: Request) {
         ? t(`paymentMethods.${value}`)
         : value
       : '-'
+  const statusLabel = (purchase: {
+    status: string
+    paymentStatus: string
+    overdue: boolean
+  }) =>
+    purchase.status === 'voided'
+      ? t('voided')
+      : purchase.paymentStatus === 'paid'
+        ? common('paidStatus')
+        : purchase.paymentStatus === 'partial'
+          ? common('partial')
+          : purchase.overdue
+            ? common('overdue')
+            : common('pending')
 
   const rows: ExpensesPdfRow[] = [...result.data.expenses]
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -106,6 +142,38 @@ export async function GET(request: Request) {
       receipt: expense.receiptUrl ? common('receiptYes') : '-',
       amount: money(expense.amount),
     }))
+  const postedPurchases = purchasesData.purchases.filter(
+    (purchase) => purchase.status === 'posted'
+  )
+  const purchaseRows: ExpensesPdfPurchaseRow[] = [...postedPurchases]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((purchase) => ({
+      date: date(purchase.date),
+      supplier:
+        [purchase.supplier, purchase.documentNumber].filter(Boolean).join(' · ') || '-',
+      products: purchase.items.map((item) => `${item.name} ×${item.quantity}`).join(', ') || '-',
+      total: money(purchase.amount),
+      paid: money(purchase.paidAmount),
+      balance: money(purchase.balance),
+      status: statusLabel(purchase),
+    }))
+  const paymentRows: ExpensesPdfPaymentRow[] = (purchasesData.payments ?? [])
+    .slice()
+    .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+    .map((payment) => ({
+      date: date(payment.dateKey),
+      supplier: [payment.supplier, payment.documentNumber].filter(Boolean).join(' · ') || '-',
+      products: payment.products || '-',
+      method: methodLabel(payment.paymentMethod),
+      spentBy: payment.spentBy || '-',
+      amount: money(payment.amount),
+    }))
+  const purchasesAmount = Number(purchasesData.total ?? 0)
+  const paidPurchases = Number(purchasesData.paidTotal ?? 0)
+  const purchasesPaidListed = postedPurchases.reduce((sum, p) => sum + p.paidAmount, 0)
+  const purchasesBalanceListed = postedPurchases.reduce((sum, p) => sum + p.balance, 0)
+  const payableTotal =
+    payablesResult.success && payablesResult.data ? payablesResult.data.totals.total : 0
 
   const element = React.createElement(ExpensesPdf, {
     workshopName: settingsMap['workshop.name'] || 'Frembol',
@@ -114,16 +182,32 @@ export async function GET(request: Request) {
     rangeLabel: `${date(from)} - ${date(to)}`,
     generatedLabel: date(todayIso()),
     rows,
+    purchases: purchaseRows,
+    payments: paymentRows,
     totals: {
-      count: String(result.data.expenses.length),
       amount: money(result.data.total),
+      purchasesAmount: money(purchasesAmount),
+      paidPurchases: money(paidPurchases),
+      purchasesPaidListed: money(purchasesPaidListed),
+      purchasesBalanceListed: money(purchasesBalanceListed),
+      purchasesCount: String(postedPurchases.length),
+      paymentsCount: String(paymentRows.length),
+      payable: money(payableTotal),
+      disbursed: money(result.data.total + paidPurchases),
     },
     labels: {
       title: common('expenses'),
       range: common('date'),
       generated: common('generated'),
       total: t('total'),
-      count: common('quantity'),
+      operating: t('operatingTotal'),
+      purchases: t('inventoryTab'),
+      paidPurchases: t('paidPurchases'),
+      purchasesPayments: t('purchasesPayments'),
+      totalDisbursed: t('totalDisbursed'),
+      payable: t('payable'),
+      supplier: t('supplier'),
+      products: t('product'),
       date: t('date'),
       category: t('category'),
       description: t('descriptionLabel'),
@@ -131,6 +215,9 @@ export async function GET(request: Request) {
       spentBy: t('spentBy'),
       receipt: t('receipt'),
       amount: t('amount'),
+      paid: t('paid'),
+      balance: t('balance'),
+      status: t('status'),
       empty: t('empty'),
       footer: common('historyFooter'),
     },

@@ -358,6 +358,11 @@ export function ReportPDF({
                 value: fmt(revenueData.summary.totalExpenses),
                 color: '#f43f5e',
               },
+              {
+                label: l.inventoryPurchases || 'Inventory purchases paid',
+                value: fmt(revenueData.summary.totalInventoryPurchases),
+                color: '#f59e0b',
+              },
             ]}
             total={{
               label: l.netProfit || 'Net Profit',
