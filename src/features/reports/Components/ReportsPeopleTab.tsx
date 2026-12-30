@@ -1,8 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { DateInput } from '@/components/ui/date-input'
+import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -25,14 +29,30 @@ import type { PeopleCashReport } from '@/features/reports/Schema/reportTypes'
 export function ReportsPeopleTab({
   data,
   currencyCode,
+  fromDate,
+  toDate,
+  loading = false,
+  onApplyRange,
 }: {
   data: PeopleCashReport
   currencyCode: string
+  fromDate: string
+  toDate: string
+  loading?: boolean
+  onApplyRange: (from: string, to: string) => void
 }) {
   const t = useTranslations('reports.people')
+  const tSalaries = useTranslations('common.salaries')
   const formatCurrency = useFormatCurrency()
   const { formatDate } = useFormatDate()
   const [selectedPerson, setSelectedPerson] = useState('all')
+  const [from, setFrom] = useState(fromDate)
+  const [to, setTo] = useState(toDate)
+
+  useEffect(() => {
+    setFrom(fromDate)
+    setTo(toDate)
+  }, [fromDate, toDate])
   const fmt = (value: number) => formatCurrency(value, currencyCode)
   const personKey = (name: string) => name || '__unassigned__'
   const personLabel = (name: string) => name || t('unassigned')
@@ -66,21 +86,54 @@ export function ReportsPeopleTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted-foreground text-xs font-medium">{t('person')}</span>
-        <Select value={selectedPerson} onValueChange={setSelectedPerson}>
-          <SelectTrigger className="h-9 w-[220px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t('allPeople')}</SelectItem>
-            {data.people.map((person) => (
-              <SelectItem key={personKey(person.name)} value={personKey(person.name)}>
-                {personLabel(person.name)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="bg-card flex flex-wrap items-end gap-3 rounded-xl border p-3 shadow-sm">
+        <div className="space-y-1">
+          <Label htmlFor="people-from">{tSalaries('fromDate')}</Label>
+          <DateInput
+            id="people-from"
+            name="peopleFrom"
+            value={from}
+            onChange={setFrom}
+            className="h-9 w-[150px]"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="people-to">{tSalaries('toDate')}</Label>
+          <DateInput
+            id="people-to"
+            name="peopleTo"
+            value={to}
+            onChange={setTo}
+            className="h-9 w-[150px]"
+          />
+        </div>
+        <Button
+          size="sm"
+          className="h-9"
+          onClick={() => onApplyRange(from, to)}
+          disabled={loading || !from || !to || from > to}
+        >
+          {loading ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : null}
+          {tSalaries('apply')}
+        </Button>
+        <div className="min-w-[200px] flex-1 space-y-1 sm:ml-auto sm:max-w-[240px]">
+          <Label>{t('person')}</Label>
+          <Select value={selectedPerson} onValueChange={setSelectedPerson}>
+            <SelectTrigger className="h-9 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t('allPeople')}</SelectItem>
+              {data.people.map((person) => (
+                <SelectItem key={personKey(person.name)} value={personKey(person.name)}>
+                  {personLabel(person.name)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>

@@ -641,27 +641,43 @@ export function ExpensesClient({
       return
     }
 
+    if (editing) {
+      const editingId = editing.id
+      startTransition(async () => {
+        const result = await updateExpense({
+          id: editingId,
+          category,
+          description,
+          amount: value,
+          date,
+          paymentMethod,
+          spentBy,
+          receiptUrl,
+        })
+
+        if (!result.success) {
+          toast.error(result.error ?? t('failed'))
+          return
+        }
+
+        toast.success(t('saved'))
+        setOpen(false)
+        resetForm()
+        await loadRange(from, to, spentByFilter)
+      })
+      return
+    }
+
     startTransition(async () => {
-      const result = editing
-        ? await updateExpense({
-            id: editing.id,
-            category,
-            description,
-            amount: value,
-            date,
-            paymentMethod,
-            spentBy,
-            receiptUrl,
-          })
-        : await createExpense({
-            category,
-            description,
-            amount: value,
-            date,
-            paymentMethod,
-            spentBy,
-            receiptUrl,
-          })
+      const result = await createExpense({
+        category,
+        description,
+        amount: value,
+        date,
+        paymentMethod,
+        spentBy,
+        receiptUrl,
+      })
 
       if (!result.success) {
         toast.error(result.error ?? t('failed'))
@@ -1043,7 +1059,7 @@ export function ExpensesClient({
           <p className="py-10 text-center text-sm text-muted-foreground">{t('empty')}</p>
         ) : (
           <>
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
           <Table className="text-xs">
             <TableHeader sticky>
               <TableRow>
@@ -1120,7 +1136,7 @@ export function ExpensesClient({
             </TableBody>
           </Table>
           </div>
-          <div className="space-y-3 p-3 md:hidden">
+          <div className="space-y-3 p-3 lg:hidden">
             {expenses.map((expense) => (
               <div
                 key={expense.id}
@@ -1197,7 +1213,7 @@ export function ExpensesClient({
           <p className="py-8 text-center text-sm text-muted-foreground">{t('empty')}</p>
         ) : (
           <>
-          <div className="hidden md:block">
+          <div className="hidden lg:block">
           <Table className="text-xs">
             <TableHeader sticky>
               <TableRow>
@@ -1340,7 +1356,7 @@ export function ExpensesClient({
             </TableBody>
           </Table>
           </div>
-          <div className="space-y-3 p-3 md:hidden">
+          <div className="space-y-3 p-3 lg:hidden">
             {purchases.map((purchase) => (
               <div
                 key={purchase.id}
@@ -1522,7 +1538,7 @@ export function ExpensesClient({
           </p>
         ) : (
           <>
-            <div className="hidden overflow-x-auto md:block">
+            <div className="hidden overflow-x-auto lg:block">
               <Table className="text-xs">
                 <TableHeader sticky>
                   <TableRow>
@@ -1630,7 +1646,7 @@ export function ExpensesClient({
                 </TableBody>
               </Table>
             </div>
-            <div className="space-y-3 p-3 md:hidden">
+            <div className="space-y-3 p-3 lg:hidden">
               {payables.rows.map((purchase) => (
                 <div
                   key={purchase.id}

@@ -224,9 +224,11 @@ export default function ReportsClient({
     },
     [searchParams, router, pathname]
   )
-  const [dateRange, setDateRange] = useState<DateRange>({
-    from: new Date(currentYear, 0, 1),
-    to: new Date(),
+  const [dateRange, setDateRange] = useState<DateRange>(() => {
+    const now = new Date()
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    if (initialTab === 'people') return { from: today, to: today }
+    return { from: new Date(currentYear, 0, 1), to: now }
   })
   const [pendingDateRange, setPendingDateRange] = useState<DateRange>(dateRange)
   const [datePickerOpen, setDatePickerOpen] = useState(false)
@@ -410,6 +412,13 @@ export default function ReportsClient({
     } else if (tab === 'technicians') {
       const has = technicianSubTab === 'clocked-time' ? technicianTimeData : technicianData
       if (!has) fetchReport(technicianFetchKey(technicianSubTab))
+    } else if (tab === 'people') {
+      const now = new Date()
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      const range = { from: today, to: today }
+      setDateRange(range)
+      setPendingDateRange(range)
+      fetchReport('people', range)
     } else {
       const dataMap: Record<string, unknown> = {
         services: serviceData,
@@ -465,6 +474,17 @@ export default function ReportsClient({
     } else {
       fetchReport(activeTab)
     }
+  }
+
+  const applyPeopleRange = (fromKey: string, toKey: string) => {
+    if (!fromKey || !toKey || fromKey > toKey) return
+    const range = {
+      from: new Date(`${fromKey}T12:00:00`),
+      to: new Date(`${toKey}T12:00:00`),
+    }
+    setDateRange(range)
+    setPendingDateRange(range)
+    fetchReport('people', range)
   }
 
   const handleExport = () => {
@@ -1888,8 +1908,15 @@ export default function ReportsClient({
       </TabsContent>
 
       <TabsContent value="people">
-        {!loading && peopleData && (
-          <ReportsPeopleTab data={peopleData} currencyCode={currencyCode} />
+        {peopleData && (
+          <ReportsPeopleTab
+            data={peopleData}
+            currencyCode={currencyCode}
+            fromDate={dateRange.from ? format(dateRange.from, 'yyyy-MM-dd') : ''}
+            toDate={dateRange.to ? format(dateRange.to, 'yyyy-MM-dd') : ''}
+            loading={loading}
+            onApplyRange={applyPeopleRange}
+          />
         )}
       </TabsContent>
 
