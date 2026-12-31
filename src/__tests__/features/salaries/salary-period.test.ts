@@ -38,6 +38,37 @@ describe('salary periods', () => {
     })
   })
 
+  it('supports fixed cycle days 29, 30 and 31 and clamps to shorter months', () => {
+    const day31 = { ...profile, cycleType: 'monthly', cycleDay: 31 }
+    expect(salaryPeriodFor(day31, '2026-02-27')).toEqual({
+      start: '2026-01-31',
+      end: '2026-02-27',
+    })
+    expect(salaryPeriodFor(day31, '2026-02-28')).toEqual({
+      start: '2026-02-28',
+      end: '2026-03-30',
+    })
+    expect(salaryPeriodFor(day31, '2026-03-31')).toEqual({
+      start: '2026-03-31',
+      end: '2026-04-29',
+    })
+    const leapYear = { ...day31 }
+    expect(salaryPeriodFor(leapYear, '2028-02-29')).toEqual({
+      start: '2028-02-29',
+      end: '2028-03-30',
+    })
+
+    const day30 = { ...profile, cycleType: 'monthly', cycleDay: 30 }
+    expect(salaryPeriodFor(day30, '2026-02-28')).toEqual({
+      start: '2026-02-28',
+      end: '2026-03-29',
+    })
+    expect(salaryPeriodFor(day30, '2026-04-30')).toEqual({
+      start: '2026-04-30',
+      end: '2026-05-29',
+    })
+  })
+
   it('deducts advances and payments from the salary', () => {
     const balance = salaryBalance(profile, [
       { type: 'advance', amount: 500, effectiveDate: '2026-11-10' },

@@ -339,6 +339,7 @@
     "inventoryPurchasesPaid": "Compras de inventario pagadas",
     "inventoryPayment": "Abono a compra",
     "overdue": "Vencido",
-    "openPurchases": "compras abiertas"
+    "openPurchases": "compras abiertas",
+    "cycleMonthEndHint": "Si elegís 29, 30 o 31, en los meses más cortos se usa el último día del mes."
   }
 }

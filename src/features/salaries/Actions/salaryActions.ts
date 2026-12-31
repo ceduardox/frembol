@@ -247,7 +247,7 @@ export async function updateSalaryProfile(input: unknown) {
       dailyRate: z.number().min(0).max(1_000_000_000).nullable().optional(),
       startDate: isoDate,
       cycleType: z.enum(['monthly', 'days30']),
-      cycleDay: z.number().int().min(1).max(28),
+      cycleDay: z.number().int().min(1).max(31),
     })
     .parse(input)
 

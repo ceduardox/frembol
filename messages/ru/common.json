@@ -339,6 +339,7 @@
     "inventoryPurchasesPaid": "Inventory purchases paid",
     "inventoryPayment": "Purchase installment",
     "overdue": "Overdue",
-    "openPurchases": "open purchases"
+    "openPurchases": "open purchases",
+    "cycleMonthEndHint": "If you choose 29, 30 or 31, shorter months use the last day of the month."
   }
 }

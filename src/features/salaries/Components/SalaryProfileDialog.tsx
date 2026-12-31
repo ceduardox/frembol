@@ -166,7 +166,7 @@ export function SalaryProfileDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {Array.from({ length: 28 }, (_, index) => index + 1).map((day) => (
+                    {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => (
                       <SelectItem key={day} value={String(day)}>
                         {t('cycleDayValue', { day })}
                       </SelectItem>
@@ -178,7 +178,9 @@ export function SalaryProfileDialog({
           </div>
 
           <p className="text-muted-foreground text-xs">
-            {cycleType === 'monthly' ? t('cycleMonthlyHint') : t('cycleDays30Hint')}
+            {cycleType === 'monthly'
+              ? `${t('cycleMonthlyHint')} ${t('cycleMonthEndHint')}`
+              : t('cycleDays30Hint')}
           </p>
         </div>
 

@@ -54,7 +54,7 @@ export function salaryPeriodFor(
   reference: string = todayIso()
 ): SalaryPeriod {
   const ref = parseIso(reference)
-  const cycleDay = Math.min(28, Math.max(1, Math.round(profile.cycleDay) || 1))
+  const cycleDay = Math.min(31, Math.max(1, Math.round(profile.cycleDay) || 1))
 
   if (profile.cycleType === 'days30') {
     const anchor = parseIso(profile.startDate)
@@ -66,9 +66,19 @@ export function salaryPeriodFor(
 
   const year = ref.getUTCFullYear()
   const month = ref.getUTCMonth()
-  const beforeCycleDay = ref.getUTCDate() < cycleDay
-  const start = new Date(Date.UTC(year, month - (beforeCycleDay ? 1 : 0), cycleDay))
-  const next = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, cycleDay))
+  const cycleBoundary = (targetYear: number, targetMonth: number) => {
+    const first = new Date(Date.UTC(targetYear, targetMonth, 1))
+    const y = first.getUTCFullYear()
+    const m = first.getUTCMonth()
+    const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+    return new Date(Date.UTC(y, m, Math.min(cycleDay, lastDay)))
+  }
+
+  let start = cycleBoundary(year, month)
+  if (start.getTime() > ref.getTime()) {
+    start = cycleBoundary(year, month - 1)
+  }
+  const next = cycleBoundary(start.getUTCFullYear(), start.getUTCMonth() + 1)
   return { start: toIso(start), end: toIso(new Date(next.getTime() - DAY_MS)) }
 }
 
