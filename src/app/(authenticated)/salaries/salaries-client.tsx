@@ -113,6 +113,7 @@ export function SalariesClient({
         return {
           profile,
           period: currentPeriod,
+          nextPeriod: salaryPeriodFor(profile, addDaysIso(currentPeriod.end, 1)),
           balance: salaryBalance(profile, currentEntries),
           tenure: tenureParts(profile.startDate),
         }
@@ -294,7 +295,7 @@ export function SalariesClient({
                 {t('noMatches')}
               </p>
             ) : (
-              filteredRows.map(({ profile, period: rowPeriod, balance: rowBalance, tenure }) => {
+              filteredRows.map(({ profile, period: rowPeriod, nextPeriod, balance: rowBalance, tenure }) => {
               const expanded = expandedId === profile.id
               return (
                 <div
@@ -348,6 +349,10 @@ export function SalariesClient({
                         <span className="mx-1 text-border">·</span>
                         <span>
                           {t('currentPeriod')}: {day(rowPeriod.start)} - {day(rowPeriod.end)}
+                        </span>
+                        <span className="text-border">·</span>
+                        <span>
+                          {t('cyclePreviewNext')}: {day(nextPeriod.start)} - {day(nextPeriod.end)}
                         </span>
                       </p>
                     </div>

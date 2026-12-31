@@ -150,7 +150,7 @@
     "cycle": "Period",
     "cycleMonthly": "Calendar month / fixed day",
     "cycleDays30": "Every 30 days",
-    "cycleDay": "Start day",
+    "cycleDay": "Payment day / period start",
     "cycleDayValue": "Day {day}",
     "cycleMonthlyHint": "Example: from the 5th of each month to the 4th of the next.",
     "cycleDays30Hint": "Periods are counted every 30 days from the start date.",
@@ -340,6 +340,15 @@
     "inventoryPayment": "Purchase installment",
     "overdue": "Overdue",
     "openPurchases": "open purchases",
-    "cycleMonthEndHint": "If you choose 29, 30 or 31, shorter months use the last day of the month."
+    "cycleMonthEndHint": "If you choose 29, 30 or 31, shorter months use the last day of the month.",
+    "cycleMonthlyCardDesc": "Uses real months of 28, 29, 30 or 31 days.",
+    "cycleDays30CardDesc": "Counts fixed 30-day blocks from the start date.",
+    "cyclePreviewTitle": "Period preview",
+    "cyclePreviewCurrent": "Current period",
+    "cyclePreviewNext": "Next period",
+    "cycleDays30Warning": "This mode does not follow calendar months: the payday can land on the 30th, 31st or 29th depending on the block.",
+    "cycleRecommended": "Recommended",
+    "cycleDays30ProfileHint": "This worker uses fixed 30-day blocks. If you want real calendar months, switch to calendar month.",
+    "useCalendarMonth": "Use calendar month"
   }
 }

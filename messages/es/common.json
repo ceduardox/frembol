@@ -150,7 +150,7 @@
     "cycle": "Período",
     "cycleMonthly": "Mes calendario / día fijo",
     "cycleDays30": "Cada 30 días",
-    "cycleDay": "Día de inicio",
+    "cycleDay": "Día de pago / inicio del período",
     "cycleDayValue": "Día {day}",
     "cycleMonthlyHint": "Ejemplo: del 5 de cada mes al 4 del mes siguiente.",
     "cycleDays30Hint": "Los períodos se cuentan cada 30 días desde la fecha de inicio.",
@@ -340,6 +340,15 @@
     "inventoryPayment": "Abono a compra",
     "overdue": "Vencido",
     "openPurchases": "compras abiertas",
-    "cycleMonthEndHint": "Si elegís 29, 30 o 31, en los meses más cortos se usa el último día del mes."
+    "cycleMonthEndHint": "Si elegís 29, 30 o 31, en los meses más cortos se usa el último día del mes.",
+    "cycleMonthlyCardDesc": "Usa meses reales de 28, 29, 30 o 31 días.",
+    "cycleDays30CardDesc": "Cuenta bloques fijos de 30 días desde la fecha de inicio.",
+    "cyclePreviewTitle": "Vista previa del período",
+    "cyclePreviewCurrent": "Período actual",
+    "cyclePreviewNext": "Siguiente período",
+    "cycleDays30Warning": "Este modo no sigue meses calendario: el día de pago puede caer 30, 31 o 29 según el bloque.",
+    "cycleRecommended": "Recomendado",
+    "cycleDays30ProfileHint": "Este trabajador usa bloques fijos de 30 días. Si querés meses calendario reales, cambialo a mes calendario.",
+    "useCalendarMonth": "Usar mes calendario"
   }
 }
